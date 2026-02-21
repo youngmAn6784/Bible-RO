@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import {
   View,
   Text,
@@ -16,7 +16,6 @@ import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import Colors from "@/constants/colors";
 import { useApp } from "@/contexts/AppContext";
-import { type Difficulty, DIFFICULTY_LABELS, DIFFICULTY_COLORS } from "@/lib/bible-data";
 
 export default function SetupScreen() {
   const insets = useSafeAreaInsets();
@@ -25,7 +24,6 @@ export default function SetupScreen() {
   const [name, setName] = useState("");
   const [role, setRole] = useState<"student" | "admin">("student");
   const [selectedClassId, setSelectedClassId] = useState("");
-  const [difficulty, setDifficulty] = useState<Difficulty>("medium");
   const [newClassName, setNewClassName] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -49,7 +47,7 @@ export default function SetupScreen() {
     }
     setSaving(true);
     try {
-      await setupUser(name.trim(), role, selectedClassId, difficulty);
+      await setupUser(name.trim(), role, selectedClassId);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       router.replace("/(tabs)");
     } catch (e) {
@@ -175,36 +173,6 @@ export default function SetupScreen() {
               ))}
             </ScrollView>
           )}
-        </View>
-      ),
-    },
-    {
-      title: "목표 난이도를 선택하세요",
-      subtitle: "매일 읽을 분량이 달라집니다",
-      content: (
-        <View style={s.difficultyWrap}>
-          {(["high", "medium", "low"] as Difficulty[]).map((d) => (
-            <Pressable
-              key={d}
-              style={[
-                s.difficultyCard,
-                difficulty === d && { borderColor: DIFFICULTY_COLORS[d].text, borderWidth: 2 },
-              ]}
-              onPress={() => {
-                setDifficulty(d);
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              }}
-            >
-              <View style={[s.diffBadge, { backgroundColor: DIFFICULTY_COLORS[d].bg }]}>
-                <Text style={[s.diffBadgeText, { color: DIFFICULTY_COLORS[d].text }]}>
-                  {DIFFICULTY_LABELS[d]}
-                </Text>
-              </View>
-              <Text style={s.diffDesc}>
-                {d === "high" ? "많은 분량" : d === "medium" ? "중간 분량" : "적은 분량"}
-              </Text>
-            </Pressable>
-          ))}
         </View>
       ),
     },
@@ -399,33 +367,6 @@ const s = StyleSheet.create({
   },
   classItemTextActive: {
     color: Colors.light.tint,
-  },
-  difficultyWrap: {
-    gap: 12,
-  },
-  difficultyCard: {
-    backgroundColor: Colors.light.card,
-    borderRadius: 14,
-    padding: 18,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-    borderWidth: 1,
-    borderColor: Colors.light.border,
-  },
-  diffBadge: {
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 8,
-  },
-  diffBadgeText: {
-    fontSize: 15,
-    fontFamily: "NotoSansKR_600SemiBold",
-  },
-  diffDesc: {
-    fontSize: 15,
-    fontFamily: "NotoSansKR_400Regular",
-    color: Colors.light.text,
   },
   bottomWrap: {
     position: "absolute",

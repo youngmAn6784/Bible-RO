@@ -8,6 +8,7 @@ import {
   type Difficulty,
   getDateString,
   getYearMonth,
+  progressKey,
 } from "@/lib/bible-data";
 import * as store from "@/lib/storage";
 
@@ -18,16 +19,16 @@ interface AppContextValue {
   progressLogs: Record<string, ProgressLog>;
   allUsers: UserProfile[];
   isLoading: boolean;
-  setupUser: (name: string, role: "student" | "admin", classId: string, difficulty: Difficulty) => Promise<void>;
+  setupUser: (name: string, role: "student" | "admin", classId: string) => Promise<void>;
   updateUser: (updates: Partial<UserProfile>) => Promise<void>;
   addClass: (name: string) => Promise<void>;
   deleteClass: (id: string) => Promise<void>;
   addReadingPlan: (plan: Omit<ReadingPlan, "id">) => Promise<void>;
   deleteReadingPlan: (id: string) => Promise<void>;
   savePlans: (plans: ReadingPlan[]) => Promise<void>;
-  toggleProgress: (date: string) => Promise<void>;
-  getTodayPlan: () => ReadingPlan | null;
-  getMonthlyProgress: () => { total: number; completed: number; percent: number };
+  toggleProgress: (date: string, difficulty: Difficulty) => Promise<void>;
+  getPlanForDate: (date: string, difficulty: Difficulty) => ReadingPlan | null;
+  getMonthlyProgress: (difficulty: Difficulty) => { total: number; completed: number; percent: number };
   getStreak: () => number;
   logout: () => Promise<void>;
   refreshData: () => Promise<void>;
@@ -68,13 +69,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     loadData();
   }, [loadData]);
 
-  const setupUser = useCallback(async (name: string, role: "student" | "admin", classId: string, difficulty: Difficulty) => {
+  const setupUser = useCallback(async (name: string, role: "student" | "admin", classId: string) => {
     const profile: UserProfile = {
       id: Crypto.randomUUID(),
       name,
       role,
       classId,
-      difficulty,
     };
     await store.saveUserProfile(profile);
     setUser(profile);
@@ -122,50 +122,54 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setPlans(newPlans);
   }, []);
 
-  const toggleProgress = useCallback(async (date: string) => {
-    const current = progressLogs[date];
+  const toggleProgress = useCallback(async (date: string, difficulty: Difficulty) => {
+    const key = progressKey(date, difficulty);
+    const current = progressLogs[key];
     const completed = !(current?.completed);
-    await store.saveProgressLog(date, completed);
+    await store.saveProgressLog(date, difficulty, completed);
     setProgressLogs((prev) => ({
       ...prev,
-      [date]: { date, completed },
+      [key]: { date, difficulty, completed },
     }));
   }, [progressLogs]);
 
-  const getTodayPlan = useCallback((): ReadingPlan | null => {
-    if (!user) return null;
-    const today = getDateString(new Date());
-    return plans.find((p) => p.date === today && p.difficulty === user.difficulty) || null;
-  }, [user, plans]);
+  const getPlanForDate = useCallback((date: string, difficulty: Difficulty): ReadingPlan | null => {
+    return plans.find((p) => p.date === date && p.difficulty === difficulty) || null;
+  }, [plans]);
 
-  const getMonthlyProgress = useCallback(() => {
-    if (!user) return { total: 0, completed: 0, percent: 0 };
+  const getMonthlyProgress = useCallback((difficulty: Difficulty) => {
     const ym = getYearMonth(new Date());
-    const monthPlans = plans.filter((p) => p.yearMonth === ym && p.difficulty === user.difficulty);
+    const monthPlans = plans.filter((p) => p.yearMonth === ym && p.difficulty === difficulty);
     const total = monthPlans.length;
-    const completed = monthPlans.filter((p) => progressLogs[p.date]?.completed).length;
+    const completed = monthPlans.filter((p) => {
+      const key = progressKey(p.date, difficulty);
+      return progressLogs[key]?.completed;
+    }).length;
     const percent = total > 0 ? Math.round((completed / total) * 100) : 0;
     return { total, completed, percent };
-  }, [user, plans, progressLogs]);
+  }, [plans, progressLogs]);
 
   const getStreak = useCallback(() => {
-    if (!user) return 0;
     let streak = 0;
     const today = new Date();
     for (let i = 0; i < 365; i++) {
       const d = new Date(today);
       d.setDate(d.getDate() - i);
       const ds = getDateString(d);
-      const hasPlan = plans.some((p) => p.date === ds && p.difficulty === user.difficulty);
-      if (!hasPlan) continue;
-      if (progressLogs[ds]?.completed) {
+      const hasAnyCompleted = (["high", "medium", "low"] as Difficulty[]).some((diff) => {
+        const key = progressKey(ds, diff);
+        return progressLogs[key]?.completed;
+      });
+      const hasAnyPlan = plans.some((p) => p.date === ds);
+      if (!hasAnyPlan) continue;
+      if (hasAnyCompleted) {
         streak++;
       } else {
         break;
       }
     }
     return streak;
-  }, [user, plans, progressLogs]);
+  }, [plans, progressLogs]);
 
   const logout = useCallback(async () => {
     await store.clearAllData();
@@ -192,13 +196,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       deleteReadingPlan,
       savePlans,
       toggleProgress,
-      getTodayPlan,
+      getPlanForDate,
       getMonthlyProgress,
       getStreak,
       logout,
       refreshData: loadData,
     }),
-    [user, classes, plans, progressLogs, allUsers, isLoading, setupUser, updateUser, addClass, deleteClass, addReadingPlan, deleteReadingPlan, savePlans, toggleProgress, getTodayPlan, getMonthlyProgress, getStreak, logout, loadData],
+    [user, classes, plans, progressLogs, allUsers, isLoading, setupUser, updateUser, addClass, deleteClass, addReadingPlan, deleteReadingPlan, savePlans, toggleProgress, getPlanForDate, getMonthlyProgress, getStreak, logout, loadData],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

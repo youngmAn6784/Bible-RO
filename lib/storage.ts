@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { BibleClass, ReadingPlan, ProgressLog, UserProfile } from "./bible-data";
+import type { BibleClass, ReadingPlan, ProgressLog, UserProfile, Difficulty } from "./bible-data";
+import { progressKey } from "./bible-data";
 
 const KEYS = {
   USER_PROFILE: "bible_user_profile",
@@ -54,9 +55,10 @@ export async function getProgressLogs(): Promise<Record<string, ProgressLog>> {
   return data ? JSON.parse(data) : {};
 }
 
-export async function saveProgressLog(date: string, completed: boolean): Promise<void> {
+export async function saveProgressLog(date: string, difficulty: Difficulty, completed: boolean): Promise<void> {
   const logs = await getProgressLogs();
-  logs[date] = { date, completed };
+  const key = progressKey(date, difficulty);
+  logs[key] = { date, difficulty, completed };
   await AsyncStorage.setItem(KEYS.PROGRESS_LOGS, JSON.stringify(logs));
 }
 

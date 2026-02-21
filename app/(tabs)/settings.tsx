@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React from "react";
 import {
   View,
   Text,
@@ -14,7 +14,6 @@ import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import Colors from "@/constants/colors";
 import { useApp } from "@/contexts/AppContext";
-import { DIFFICULTY_LABELS, DIFFICULTY_COLORS, type Difficulty } from "@/lib/bible-data";
 
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
@@ -24,23 +23,6 @@ export default function SettingsScreen() {
   if (!user) return null;
 
   const className = classes.find((c) => c.id === user.classId)?.name || "미지정";
-
-  const handleDifficultyChange = (d: Difficulty) => {
-    Alert.alert(
-      "난이도 변경",
-      `난이도를 '${DIFFICULTY_LABELS[d]}'(으)로 변경하시겠습니까?`,
-      [
-        { text: "취소", style: "cancel" },
-        {
-          text: "변경",
-          onPress: async () => {
-            await updateUser({ difficulty: d });
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-          },
-        },
-      ],
-    );
-  };
 
   const handleClassChange = (classId: string) => {
     const cl = classes.find((c) => c.id === classId);
@@ -100,31 +82,13 @@ export default function SettingsScreen() {
           </View>
         </View>
 
-        <Text style={s.sectionLabel}>난이도 설정</Text>
-        <View style={s.section}>
-          {(["high", "medium", "low"] as Difficulty[]).map((d) => (
-            <Pressable
-              key={d}
-              style={[s.settingItem, user.difficulty === d && s.settingItemActive]}
-              onPress={() => {
-                if (user.difficulty !== d) {
-                  handleDifficultyChange(d);
-                }
-              }}
-            >
-              <View style={[s.diffBadge, { backgroundColor: DIFFICULTY_COLORS[d].bg }]}>
-                <Text style={[s.diffBadgeText, { color: DIFFICULTY_COLORS[d].text }]}>
-                  {DIFFICULTY_LABELS[d]}
-                </Text>
-              </View>
-              <Text style={s.settingItemText}>
-                {d === "high" ? "많은 분량" : d === "medium" ? "중간 분량" : "적은 분량"}
-              </Text>
-              {user.difficulty === d && (
-                <Ionicons name="checkmark-circle" size={22} color={Colors.light.tint} />
-              )}
-            </Pressable>
-          ))}
+        <View style={s.infoCard}>
+          <View style={s.infoRow}>
+            <Ionicons name="information-circle-outline" size={18} color={Colors.light.tint} />
+            <Text style={s.infoText}>
+              난이도는 오늘의 읽기 화면에서 날짜별로 자유롭게 선택할 수 있습니다
+            </Text>
+          </View>
         </View>
 
         {classes.length > 0 && (
@@ -216,7 +180,7 @@ const s = StyleSheet.create({
     backgroundColor: Colors.light.card,
     borderRadius: 20,
     padding: 20,
-    marginBottom: 24,
+    marginBottom: 16,
     gap: 14,
   },
   avatarWrap: {
@@ -239,6 +203,24 @@ const s = StyleSheet.create({
     fontSize: 14,
     fontFamily: "NotoSansKR_400Regular",
     color: Colors.light.textSecondary,
+  },
+  infoCard: {
+    backgroundColor: Colors.light.tintLight,
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 20,
+  },
+  infoRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  infoText: {
+    flex: 1,
+    fontSize: 13,
+    fontFamily: "NotoSansKR_400Regular",
+    color: Colors.light.tint,
+    lineHeight: 20,
   },
   sectionLabel: {
     fontSize: 14,
@@ -269,15 +251,6 @@ const s = StyleSheet.create({
     fontSize: 15,
     fontFamily: "NotoSansKR_500Medium",
     color: Colors.light.text,
-  },
-  diffBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
-  diffBadgeText: {
-    fontSize: 13,
-    fontFamily: "NotoSansKR_600SemiBold",
   },
   menuItem: {
     flexDirection: "row",

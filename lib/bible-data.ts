@@ -96,6 +96,7 @@ export interface ReadingPlan {
 
 export interface ProgressLog {
   date: string;
+  difficulty: Difficulty;
   completed: boolean;
 }
 
@@ -104,7 +105,6 @@ export interface UserProfile {
   name: string;
   role: "student" | "admin";
   classId: string;
-  difficulty: Difficulty;
 }
 
 export function getYearMonth(date: Date): string {
@@ -117,4 +117,8 @@ export function getDateString(date: Date): string {
 
 export function getDaysInMonth(year: number, month: number): number {
   return new Date(year, month, 0).getDate();
+}
+
+export function progressKey(date: string, difficulty: Difficulty): string {
+  return `${date}_${difficulty}`;
 }

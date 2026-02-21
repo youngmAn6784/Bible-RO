@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import {
   View,
   Text,
@@ -12,10 +12,17 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
-import Animated, { useSharedValue, useAnimatedStyle, withSpring, withTiming } from "react-native-reanimated";
+import Animated, { useSharedValue, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import Colors from "@/constants/colors";
 import { useApp } from "@/contexts/AppContext";
-import { DIFFICULTY_LABELS, DIFFICULTY_COLORS, getDateString, getYearMonth } from "@/lib/bible-data";
+import {
+  type Difficulty,
+  DIFFICULTY_LABELS,
+  DIFFICULTY_COLORS,
+  getDateString,
+  getYearMonth,
+  progressKey,
+} from "@/lib/bible-data";
 
 function ProgressRing({ percent }: { percent: number }) {
   const animVal = useSharedValue(0);
@@ -67,8 +74,9 @@ const rs = StyleSheet.create({
 
 export default function TodayScreen() {
   const insets = useSafeAreaInsets();
-  const { user, isLoading, plans, progressLogs, toggleProgress, getMonthlyProgress, getStreak, getTodayPlan } = useApp();
+  const { user, isLoading, plans, progressLogs, toggleProgress, getMonthlyProgress, getStreak, getPlanForDate } = useApp();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
+  const [selectedDifficulty, setSelectedDifficulty] = useState<Difficulty>("medium");
 
   useEffect(() => {
     if (!isLoading && !user) {
@@ -87,13 +95,14 @@ export default function TodayScreen() {
   if (!user) return null;
 
   const today = getDateString(new Date());
-  const todayPlan = getTodayPlan();
-  const isCompleted = progressLogs[today]?.completed;
-  const monthlyProgress = getMonthlyProgress();
+  const todayPlan = getPlanForDate(today, selectedDifficulty);
+  const pKey = progressKey(today, selectedDifficulty);
+  const isCompleted = progressLogs[pKey]?.completed;
+  const monthlyProgress = getMonthlyProgress(selectedDifficulty);
   const streak = getStreak();
   const ym = getYearMonth(new Date());
 
-  const monthPlans = plans.filter((p) => p.yearMonth === ym && p.difficulty === user.difficulty);
+  const monthPlans = plans.filter((p) => p.yearMonth === ym && p.difficulty === selectedDifficulty);
   const todayIdx = monthPlans.findIndex((p) => p.date === today);
 
   const now = new Date();
@@ -123,18 +132,47 @@ export default function TodayScreen() {
               {now.getFullYear()}년 {monthNames[now.getMonth()]} {now.getDate()}일 {dayNames[now.getDay()]}요일
             </Text>
           </View>
-          <View style={[s.diffBadge, { backgroundColor: DIFFICULTY_COLORS[user.difficulty].bg }]}>
-            <Text style={[s.diffBadgeText, { color: DIFFICULTY_COLORS[user.difficulty].text }]}>
-              난이도 {DIFFICULTY_LABELS[user.difficulty]}
-            </Text>
-          </View>
+        </View>
+
+        <View style={s.diffSelector}>
+          {(["high", "medium", "low"] as Difficulty[]).map((d) => {
+            const active = selectedDifficulty === d;
+            const todayKey = progressKey(today, d);
+            const doneForDiff = progressLogs[todayKey]?.completed;
+            return (
+              <Pressable
+                key={d}
+                style={[
+                  s.diffTab,
+                  active && { backgroundColor: DIFFICULTY_COLORS[d].bg, borderColor: DIFFICULTY_COLORS[d].text },
+                ]}
+                onPress={() => {
+                  setSelectedDifficulty(d);
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                }}
+              >
+                <Text
+                  style={[
+                    s.diffTabText,
+                    active && { color: DIFFICULTY_COLORS[d].text },
+                  ]}
+                >
+                  {DIFFICULTY_LABELS[d]}
+                </Text>
+                {doneForDiff && (
+                  <Ionicons name="checkmark-circle" size={14} color={Colors.light.success} />
+                )}
+              </Pressable>
+            );
+          })}
         </View>
 
         <View style={s.weekRow}>
           {weekDates.map((d) => {
             const ds = getDateString(d);
             const isToday = ds === today;
-            const done = progressLogs[ds]?.completed;
+            const wKey = progressKey(ds, selectedDifficulty);
+            const done = progressLogs[wKey]?.completed;
             return (
               <View key={ds} style={[s.weekDay, isToday && s.weekDayToday]}>
                 <Text style={[s.weekDayLabel, isToday && s.weekDayLabelToday]}>
@@ -159,6 +197,11 @@ export default function TodayScreen() {
               <View style={s.todayCardHeader}>
                 <Ionicons name="book" size={22} color={Colors.light.tint} />
                 <Text style={s.todayCardTitle}>오늘의 읽기</Text>
+                <View style={[s.diffMini, { backgroundColor: DIFFICULTY_COLORS[selectedDifficulty].bg }]}>
+                  <Text style={[s.diffMiniText, { color: DIFFICULTY_COLORS[selectedDifficulty].text }]}>
+                    {DIFFICULTY_LABELS[selectedDifficulty]}
+                  </Text>
+                </View>
                 {todayIdx >= 0 && (
                   <Text style={s.todayCardDay}>
                     Day {todayIdx + 1}/{monthPlans.length}
@@ -169,7 +212,7 @@ export default function TodayScreen() {
               <Pressable
                 style={[s.checkBtn, isCompleted && s.checkBtnDone]}
                 onPress={() => {
-                  toggleProgress(today);
+                  toggleProgress(today, selectedDifficulty);
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
                 }}
               >
@@ -211,15 +254,18 @@ export default function TodayScreen() {
         </View>
 
         <View style={s.progressCard}>
-          <Text style={s.progressTitle}>이번 달 달성률</Text>
+          <Text style={s.progressTitle}>
+            이번 달 달성률 ({DIFFICULTY_LABELS[selectedDifficulty]})
+          </Text>
           <ProgressRing percent={monthlyProgress.percent} />
         </View>
 
         {monthPlans.length > 0 && (
           <View style={s.upcomingCard}>
-            <Text style={s.upcomingTitle}>이번 달 읽기 계획</Text>
+            <Text style={s.upcomingTitle}>이번 달 읽기 계획 ({DIFFICULTY_LABELS[selectedDifficulty]})</Text>
             {monthPlans.slice(0, 10).map((p) => {
-              const done = progressLogs[p.date]?.completed;
+              const k = progressKey(p.date, selectedDifficulty);
+              const done = progressLogs[k]?.completed;
               const isPast = p.date < today;
               const isCurrent = p.date === today;
               return (
@@ -269,7 +315,7 @@ const s = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "flex-start",
-    marginBottom: 20,
+    marginBottom: 16,
   },
   greeting: {
     fontSize: 22,
@@ -282,13 +328,37 @@ const s = StyleSheet.create({
     fontFamily: "NotoSansKR_400Regular",
     color: Colors.light.textSecondary,
   },
-  diffBadge: {
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 8,
+  diffSelector: {
+    flexDirection: "row",
+    gap: 8,
+    marginBottom: 16,
+    backgroundColor: Colors.light.card,
+    borderRadius: 14,
+    padding: 6,
   },
-  diffBadgeText: {
-    fontSize: 13,
+  diffTab: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+    paddingVertical: 10,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: "transparent",
+  },
+  diffTabText: {
+    fontSize: 15,
+    fontFamily: "NotoSansKR_600SemiBold",
+    color: Colors.light.textSecondary,
+  },
+  diffMini: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 5,
+  },
+  diffMiniText: {
+    fontSize: 11,
     fontFamily: "NotoSansKR_600SemiBold",
   },
   weekRow: {
