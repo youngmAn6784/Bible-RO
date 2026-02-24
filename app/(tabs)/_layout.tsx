@@ -7,21 +7,22 @@ import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 
 import Colors from "@/constants/colors";
+import { useApp } from "@/contexts/AppContext";
 
 function NativeTabLayout() {
   return (
     <NativeTabs>
       <NativeTabs.Trigger name="index">
-        <Icon sf={{ default: "book", selected: "book.fill" }} />
-        <Label>Today</Label>
+        <Icon sf={{ default: "house", selected: "house.fill" }} />
+        <Label>홈</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="dashboard">
         <Icon sf={{ default: "chart.bar", selected: "chart.bar.fill" }} />
-        <Label>Dashboard</Label>
+        <Label>대시보드</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="settings">
         <Icon sf={{ default: "gearshape", selected: "gearshape.fill" }} />
-        <Label>Settings</Label>
+        <Label>설정</Label>
       </NativeTabs.Trigger>
     </NativeTabs>
   );
@@ -29,9 +30,14 @@ function NativeTabLayout() {
 
 function ClassicTabLayout() {
   const colorScheme = useColorScheme();
+  const { user } = useApp();
   const isDark = colorScheme === "dark";
   const isWeb = Platform.OS === "web";
   const isIOS = Platform.OS === "ios";
+
+  const isStudent = user?.role === "student";
+  const homeTitle = isStudent ? "오늘의 읽기" : "홈";
+  const homeIcon = isStudent ? "book-outline" : "home-outline";
 
   return (
     <Tabs
@@ -66,9 +72,9 @@ function ClassicTabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: "오늘의 읽기",
+          title: homeTitle,
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="book-outline" size={size} color={color} />
+            <Ionicons name={homeIcon as any} size={size} color={color} />
           ),
         }}
       />

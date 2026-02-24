@@ -6,7 +6,6 @@ import {
   StyleSheet,
   ScrollView,
   Platform,
-  Alert,
   Modal,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -30,7 +29,9 @@ export default function SettingsScreen() {
   const className = classes.find((c) => c.id === user.classId)?.name || "미지정";
   const isAdmin = user.role === "admin";
   const isTeacher = user.role === "teacher";
+  const isStudent = user.role === "student";
   const canManage = isAdmin || isTeacher;
+  const showClassSelection = !isAdmin;
   const pendingClass = pendingClassId ? classes.find((c) => c.id === pendingClassId) : null;
 
   const handleClassChange = (classId: string) => {
@@ -49,12 +50,14 @@ export default function SettingsScreen() {
     router.replace("/setup");
   };
 
+  const roleLabel = ROLE_LABELS[user.role];
+  const profileSubtext = isAdmin ? roleLabel : `${roleLabel} | ${className}`;
+
   return (
     <View style={[s.container, { paddingTop: insets.top + webTopInset }]}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={s.scrollContent}
-        contentInsetAdjustmentBehavior="automatic"
       >
         <Text style={s.screenTitle}>설정</Text>
 
@@ -68,13 +71,11 @@ export default function SettingsScreen() {
           </View>
           <View style={s.profileInfo}>
             <Text style={s.profileName}>{user.name}</Text>
-            <Text style={s.profileRole}>
-              {ROLE_LABELS[user.role]} | {className}
-            </Text>
+            <Text style={s.profileRole}>{profileSubtext}</Text>
           </View>
         </View>
 
-        {classes.length > 0 && (
+        {showClassSelection && classes.length > 0 && (
           <>
             <Text style={s.sectionLabel}>반 선택</Text>
             <View style={s.section}>
@@ -298,24 +299,23 @@ const s = StyleSheet.create({
   modalOverlay: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.4)",
-    alignItems: "center",
     justifyContent: "center",
-    padding: 32,
+    alignItems: "center",
+    padding: 20,
   },
   modalCard: {
     backgroundColor: Colors.light.card,
-    borderRadius: 24,
+    borderRadius: 20,
     padding: 28,
     alignItems: "center",
+    gap: 12,
     width: "100%",
     maxWidth: 320,
-    gap: 8,
   },
   modalTitle: {
     fontSize: 18,
     fontFamily: "NotoSansKR_700Bold",
     color: Colors.light.text,
-    marginTop: 4,
   },
   modalDesc: {
     fontSize: 14,
@@ -327,25 +327,27 @@ const s = StyleSheet.create({
   modalBtnRow: {
     flexDirection: "row",
     gap: 10,
-    marginTop: 12,
+    marginTop: 8,
     width: "100%",
   },
   modalCancelBtn: {
     flex: 1,
     paddingVertical: 14,
-    borderRadius: 14,
-    backgroundColor: Colors.palette.gray100,
+    borderRadius: 12,
+    backgroundColor: Colors.light.background,
     alignItems: "center",
+    borderWidth: 1,
+    borderColor: Colors.light.border,
   },
   modalCancelText: {
     fontSize: 15,
-    fontFamily: "NotoSansKR_600SemiBold",
+    fontFamily: "NotoSansKR_500Medium",
     color: Colors.light.textSecondary,
   },
   modalConfirmBtn: {
     flex: 1,
     paddingVertical: 14,
-    borderRadius: 14,
+    borderRadius: 12,
     backgroundColor: Colors.light.danger,
     alignItems: "center",
   },

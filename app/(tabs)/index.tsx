@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback } from "react";
+import React, { useState, useCallback } from "react";
 import {
   View,
   Text,
@@ -11,6 +11,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { router } from "expo-router";
 import Colors from "@/constants/colors";
 import { useApp } from "@/contexts/AppContext";
 import {
@@ -18,6 +19,7 @@ import {
   DIFFICULTY_COLORS,
   type Difficulty,
   getDateString,
+  getYearMonth,
   progressKey,
 } from "@/lib/bible-data";
 
@@ -37,7 +39,219 @@ function getWeekDates(centerDate: Date): Date[] {
   return dates;
 }
 
-export default function TodayScreen() {
+function AdminHomeScreen() {
+  const insets = useSafeAreaInsets();
+  const { user, plans, classes, allUsers } = useApp();
+  const webTopInset = Platform.OS === "web" ? 67 : 0;
+
+  const now = new Date();
+  const ym = getYearMonth(now);
+  const monthPlans = plans.filter((p) => p.yearMonth === ym);
+  const difficulties: Difficulty[] = ["high", "medium", "low"];
+  const studentCount = allUsers.filter((u) => u.role === "student").length;
+  const teacherCount = allUsers.filter((u) => u.role === "teacher").length;
+
+  const uniqueDates = new Set(monthPlans.map((p) => p.date));
+
+  return (
+    <View style={[s.container, { paddingTop: insets.top + webTopInset }]}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.scrollContent}>
+        <View style={s.header}>
+          <View>
+            <Text style={s.greeting}>{user?.name}님</Text>
+            <Text style={s.subGreeting}>관리자 모드</Text>
+          </View>
+        </View>
+
+        <View style={ms.statsRow}>
+          <View style={ms.statCard}>
+            <Ionicons name="people" size={24} color={Colors.light.tint} />
+            <Text style={ms.statValue}>{classes.length}</Text>
+            <Text style={ms.statLabel}>등록된 반</Text>
+          </View>
+          <View style={ms.statCard}>
+            <Ionicons name="person" size={24} color={Colors.light.success} />
+            <Text style={ms.statValue}>{studentCount}</Text>
+            <Text style={ms.statLabel}>학생 수</Text>
+          </View>
+          <View style={ms.statCard}>
+            <Ionicons name="school" size={24} color={Colors.palette.gold} />
+            <Text style={ms.statValue}>{teacherCount}</Text>
+            <Text style={ms.statLabel}>교사 수</Text>
+          </View>
+        </View>
+
+        <View style={ms.sectionCard}>
+          <View style={ms.cardHeader}>
+            <Ionicons name="calendar" size={20} color={Colors.light.tint} />
+            <Text style={ms.cardTitle}>{MONTH_NAMES[now.getMonth()]} 읽기 계획</Text>
+          </View>
+          <Text style={ms.planSummary}>
+            {uniqueDates.size > 0
+              ? `${uniqueDates.size}일분의 계획이 등록되어 있습니다`
+              : "아직 등록된 계획이 없습니다"}
+          </Text>
+          {difficulties.map((d) => {
+            const count = monthPlans.filter((p) => p.difficulty === d).length;
+            const colors = DIFFICULTY_COLORS[d];
+            return (
+              <View key={d} style={ms.planRow}>
+                <View style={[ms.planDot, { backgroundColor: colors.accent }]} />
+                <Text style={ms.planLabel}>{DIFFICULTY_LABELS[d]}</Text>
+                <Text style={ms.planCount}>{count}개</Text>
+              </View>
+            );
+          })}
+        </View>
+
+        <Text style={ms.quickMenuTitle}>빠른 메뉴</Text>
+        <Pressable
+          style={ms.menuItem}
+          onPress={() => {
+            router.push("/admin/plans");
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          }}
+        >
+          <View style={[ms.menuIcon, { backgroundColor: Colors.light.tintLight }]}>
+            <Ionicons name="calendar" size={20} color={Colors.light.tint} />
+          </View>
+          <View style={ms.menuTextWrap}>
+            <Text style={ms.menuLabel}>읽기 계획 관리</Text>
+            <Text style={ms.menuDesc}>월별 읽기 범위를 설정합니다</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={Colors.light.textSecondary} />
+        </Pressable>
+        <Pressable
+          style={ms.menuItem}
+          onPress={() => {
+            router.push("/admin/classes");
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          }}
+        >
+          <View style={[ms.menuIcon, { backgroundColor: "#FFF3E0" }]}>
+            <Ionicons name="people" size={20} color={Colors.palette.gold} />
+          </View>
+          <View style={ms.menuTextWrap}>
+            <Text style={ms.menuLabel}>반 관리</Text>
+            <Text style={ms.menuDesc}>반을 추가하거나 삭제합니다</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={Colors.light.textSecondary} />
+        </Pressable>
+        <Pressable
+          style={ms.menuItem}
+          onPress={() => {
+            router.push("/teacher/progress");
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          }}
+        >
+          <View style={[ms.menuIcon, { backgroundColor: "#E8F5E9" }]}>
+            <Ionicons name="bar-chart" size={20} color={Colors.light.success} />
+          </View>
+          <View style={ms.menuTextWrap}>
+            <Text style={ms.menuLabel}>학생 현황 관리</Text>
+            <Text style={ms.menuDesc}>반별 학생 진도를 확인합니다</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={Colors.light.textSecondary} />
+        </Pressable>
+      </ScrollView>
+    </View>
+  );
+}
+
+function TeacherHomeScreen() {
+  const insets = useSafeAreaInsets();
+  const { user, plans, classes, allUsers, progressLogs } = useApp();
+  const webTopInset = Platform.OS === "web" ? 67 : 0;
+
+  const now = new Date();
+  const ym = getYearMonth(now);
+  const difficulties: Difficulty[] = ["high", "medium", "low"];
+
+  const myClass = classes.find((c) => c.id === user?.classId);
+  const classStudents = allUsers.filter(
+    (u) => u.classId === user?.classId && u.role === "student",
+  );
+
+  const allDates = new Set<string>();
+  plans.filter((p) => p.yearMonth === ym).forEach((p) => allDates.add(p.date));
+  const totalDates = allDates.size;
+
+  return (
+    <View style={[s.container, { paddingTop: insets.top + webTopInset }]}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.scrollContent}>
+        <View style={s.header}>
+          <View>
+            <Text style={s.greeting}>{user?.name}님</Text>
+            <Text style={s.subGreeting}>{myClass?.name || "반 미지정"} 담당</Text>
+          </View>
+        </View>
+
+        <View style={ms.statsRow}>
+          <View style={ms.statCard}>
+            <Ionicons name="person" size={24} color={Colors.light.tint} />
+            <Text style={ms.statValue}>{classStudents.length}</Text>
+            <Text style={ms.statLabel}>반 학생 수</Text>
+          </View>
+          <View style={ms.statCard}>
+            <Ionicons name="calendar" size={24} color={Colors.light.success} />
+            <Text style={ms.statValue}>{totalDates}</Text>
+            <Text style={ms.statLabel}>이달 계획일</Text>
+          </View>
+        </View>
+
+        <View style={ms.sectionCard}>
+          <View style={ms.cardHeader}>
+            <Ionicons name="stats-chart" size={20} color={Colors.palette.gold} />
+            <Text style={ms.cardTitle}>{MONTH_NAMES[now.getMonth()]} 반 현황</Text>
+          </View>
+
+          {classStudents.length === 0 ? (
+            <Text style={ms.planSummary}>아직 등록된 학생이 없습니다</Text>
+          ) : (
+            classStudents.slice(0, 5).map((student) => {
+              const completedDates = [...allDates].filter((date) =>
+                difficulties.some((d) => {
+                  const key = progressKey(date, d);
+                  return progressLogs[key]?.completed;
+                }),
+              ).length;
+              const percent = totalDates > 0 ? Math.round((completedDates / totalDates) * 100) : 0;
+              return (
+                <View key={student.id} style={ms.studentRow}>
+                  <View style={ms.studentAvatar}>
+                    <Ionicons name="person" size={14} color={Colors.light.tint} />
+                  </View>
+                  <Text style={ms.studentName}>{student.name}</Text>
+                  <View style={ms.studentBar}>
+                    <View style={[ms.studentBarFill, { width: `${percent}%` }]} />
+                  </View>
+                  <Text style={ms.studentPercent}>{percent}%</Text>
+                </View>
+              );
+            })
+          )}
+
+          {classStudents.length > 5 && (
+            <Text style={ms.moreText}>외 {classStudents.length - 5}명...</Text>
+          )}
+        </View>
+
+        <Pressable
+          style={ms.fullBtn}
+          onPress={() => {
+            router.push("/teacher/progress");
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          }}
+        >
+          <Ionicons name="bar-chart" size={20} color="#fff" />
+          <Text style={ms.fullBtnText}>학생 현황 자세히 보기</Text>
+        </Pressable>
+      </ScrollView>
+    </View>
+  );
+}
+
+function StudentHomeScreen() {
   const insets = useSafeAreaInsets();
   const { user, isLoading, plans, progressLogs, toggleProgress, getPlansForDate, getStreak } = useApp();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
@@ -272,6 +486,184 @@ export default function TodayScreen() {
     </View>
   );
 }
+
+export default function TodayScreen() {
+  const { user, isLoading } = useApp();
+
+  if (isLoading) return null;
+  if (!user) return null;
+
+  if (user.role === "admin") return <AdminHomeScreen />;
+  if (user.role === "teacher") return <TeacherHomeScreen />;
+  return <StudentHomeScreen />;
+}
+
+const ms = StyleSheet.create({
+  statsRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginBottom: 20,
+  },
+  statCard: {
+    flex: 1,
+    backgroundColor: Colors.light.card,
+    borderRadius: 16,
+    padding: 16,
+    alignItems: "center",
+    gap: 6,
+  },
+  statValue: {
+    fontSize: 22,
+    fontFamily: "NotoSansKR_700Bold",
+    color: Colors.light.text,
+  },
+  statLabel: {
+    fontSize: 12,
+    fontFamily: "NotoSansKR_400Regular",
+    color: Colors.light.textSecondary,
+  },
+  sectionCard: {
+    backgroundColor: Colors.light.card,
+    borderRadius: 20,
+    padding: 20,
+    marginBottom: 20,
+  },
+  cardHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 14,
+  },
+  cardTitle: {
+    fontSize: 16,
+    fontFamily: "NotoSansKR_600SemiBold",
+    color: Colors.light.text,
+  },
+  planSummary: {
+    fontSize: 14,
+    fontFamily: "NotoSansKR_400Regular",
+    color: Colors.light.textSecondary,
+    marginBottom: 12,
+  },
+  planRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 6,
+  },
+  planDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  planLabel: {
+    fontSize: 14,
+    fontFamily: "NotoSansKR_500Medium",
+    color: Colors.light.text,
+    width: 20,
+  },
+  planCount: {
+    fontSize: 14,
+    fontFamily: "NotoSansKR_400Regular",
+    color: Colors.light.textSecondary,
+  },
+  quickMenuTitle: {
+    fontSize: 16,
+    fontFamily: "NotoSansKR_600SemiBold",
+    color: Colors.light.text,
+    marginBottom: 12,
+  },
+  menuItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: Colors.light.card,
+    borderRadius: 16,
+    padding: 16,
+    gap: 14,
+    marginBottom: 10,
+  },
+  menuIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  menuTextWrap: {
+    flex: 1,
+    gap: 2,
+  },
+  menuLabel: {
+    fontSize: 15,
+    fontFamily: "NotoSansKR_600SemiBold",
+    color: Colors.light.text,
+  },
+  menuDesc: {
+    fontSize: 12,
+    fontFamily: "NotoSansKR_400Regular",
+    color: Colors.light.textSecondary,
+  },
+  studentRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 10,
+  },
+  studentAvatar: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: Colors.light.tintLight,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  studentName: {
+    fontSize: 14,
+    fontFamily: "NotoSansKR_500Medium",
+    color: Colors.light.text,
+    width: 60,
+  },
+  studentBar: {
+    flex: 1,
+    height: 6,
+    backgroundColor: Colors.light.border,
+    borderRadius: 3,
+    overflow: "hidden",
+  },
+  studentBarFill: {
+    height: "100%",
+    borderRadius: 3,
+    backgroundColor: Colors.light.tint,
+  },
+  studentPercent: {
+    fontSize: 13,
+    fontFamily: "NotoSansKR_600SemiBold",
+    color: Colors.light.tint,
+    width: 36,
+    textAlign: "right",
+  },
+  moreText: {
+    fontSize: 13,
+    fontFamily: "NotoSansKR_400Regular",
+    color: Colors.light.textSecondary,
+    textAlign: "center",
+    marginTop: 4,
+  },
+  fullBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: Colors.light.tint,
+    borderRadius: 14,
+    paddingVertical: 14,
+  },
+  fullBtnText: {
+    fontSize: 15,
+    fontFamily: "NotoSansKR_600SemiBold",
+    color: "#fff",
+  },
+});
 
 const s = StyleSheet.create({
   container: {

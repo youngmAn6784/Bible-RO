@@ -5,10 +5,13 @@ import {
   StyleSheet,
   ScrollView,
   Platform,
+  Pressable,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import Animated, { useSharedValue, useAnimatedStyle, withTiming } from "react-native-reanimated";
+import { router } from "expo-router";
+import * as Haptics from "expo-haptics";
 import Colors from "@/constants/colors";
 import { useApp } from "@/contexts/AppContext";
 import {
@@ -54,9 +57,9 @@ const bs = StyleSheet.create({
   },
 });
 
-export default function DashboardScreen() {
+function StudentDashboard() {
   const insets = useSafeAreaInsets();
-  const { user, isLoading, plans, progressLogs, allUsers, classes } = useApp();
+  const { user, plans, progressLogs, allUsers, classes } = useApp();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
 
   const now = new Date();
@@ -90,10 +93,7 @@ export default function DashboardScreen() {
 
   return (
     <View style={[s.container, { paddingTop: insets.top + webTopInset }]}>
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={s.scrollContent}
-      >
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.scrollContent}>
         <Text style={s.screenTitle}>{monthNames[now.getMonth()]} 대시보드</Text>
 
         <View style={s.personalCard}>
@@ -101,7 +101,6 @@ export default function DashboardScreen() {
             <Ionicons name="person-circle" size={24} color={Colors.light.tint} />
             <Text style={s.cardTitle}>개인 성취도</Text>
           </View>
-
           <View style={s.bigStatRow}>
             <View style={s.bigStat}>
               <Text style={s.bigStatValue}>{overallPercent}%</Text>
@@ -113,7 +112,6 @@ export default function DashboardScreen() {
               <Text style={s.bigStatLabel}>완료/전체</Text>
             </View>
           </View>
-
           <AnimatedBar percent={overallPercent} color={Colors.light.tint} delay={200} />
         </View>
 
@@ -122,7 +120,6 @@ export default function DashboardScreen() {
             <Ionicons name="stats-chart" size={24} color={Colors.palette.gold} />
             <Text style={s.cardTitle}>난이도별 달성 현황</Text>
           </View>
-
           {completedCount === 0 ? (
             <Text style={s.emptyText}>아직 완료한 읽기가 없습니다</Text>
           ) : (
@@ -137,16 +134,11 @@ export default function DashboardScreen() {
                       <Text style={s.diffLabel}>{DIFFICULTY_LABELS[db.difficulty]}</Text>
                       <Text style={s.diffCount}>{db.count}회</Text>
                     </View>
-                    <AnimatedBar
-                      percent={ratio}
-                      color={colors.accent}
-                      delay={i * 150}
-                    />
+                    <AnimatedBar percent={ratio} color={colors.accent} delay={i * 150} />
                     <Text style={[s.diffPercent, { color: colors.text }]}>{ratio}%</Text>
                   </View>
                 );
               })}
-
               <View style={s.pieRow}>
                 {diffBreakdown.filter((db) => db.count > 0).map((db) => {
                   const colors = DIFFICULTY_COLORS[db.difficulty];
@@ -168,7 +160,6 @@ export default function DashboardScreen() {
             <Ionicons name="people" size={24} color={Colors.light.tint} />
             <Text style={s.cardTitle}>반 현황 - {className}</Text>
           </View>
-
           <View style={s.classStatRow}>
             <View style={s.classStat}>
               <Text style={s.classStatValue}>{classUsers.length}</Text>
@@ -177,83 +168,266 @@ export default function DashboardScreen() {
           </View>
         </View>
 
-        <View style={s.calendarCard}>
-          <View style={s.cardHeader}>
-            <Ionicons name="calendar" size={24} color={Colors.light.success} />
-            <Text style={s.cardTitle}>이번 달 읽기 달력</Text>
-          </View>
-          <View style={s.calendarGrid}>
-            {["일", "월", "화", "수", "목", "금", "토"].map((day) => (
-              <View key={day} style={s.calDayHeader}>
-                <Text style={s.calDayHeaderText}>{day}</Text>
-              </View>
-            ))}
-            {(() => {
-              const year = now.getFullYear();
-              const month = now.getMonth();
-              const firstDay = new Date(year, month, 1).getDay();
-              const daysInMonth = new Date(year, month + 1, 0).getDate();
-              const cells: React.ReactNode[] = [];
-              const todayStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-
-              for (let i = 0; i < firstDay; i++) {
-                cells.push(<View key={`empty-${i}`} style={s.calCell} />);
-              }
-
-              for (let day = 1; day <= daysInMonth; day++) {
-                const ds = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-                const hasPlan = allDates.has(ds);
-                const done = (["high", "medium", "low"] as Difficulty[]).some((d) => {
-                  const key = progressKey(ds, d);
-                  return progressLogs[key]?.completed;
-                });
-                const isToday = ds === todayStr;
-
-                let dotColor: string | null = null;
-                if (done) {
-                  const selectedDiff = (["high", "medium", "low"] as Difficulty[]).find((d) => {
-                    const key = progressKey(ds, d);
-                    return progressLogs[key]?.completed;
-                  });
-                  dotColor = selectedDiff ? DIFFICULTY_COLORS[selectedDiff].accent : Colors.light.success;
-                }
-
-                cells.push(
-                  <View key={day} style={[s.calCell, isToday && s.calCellToday]}>
-                    <Text style={[s.calCellText, isToday && s.calCellTextToday]}>{day}</Text>
-                    {hasPlan && (
-                      <View style={[s.calDot, done ? { backgroundColor: dotColor! } : s.calDotPending]} />
-                    )}
-                  </View>,
-                );
-              }
-
-              return cells;
-            })()}
-          </View>
-          <View style={s.legendRow}>
-            <View style={s.legendItem}>
-              <View style={[s.legendDot, { backgroundColor: DIFFICULTY_COLORS.high.accent }]} />
-              <Text style={s.legendText}>상</Text>
-            </View>
-            <View style={s.legendItem}>
-              <View style={[s.legendDot, { backgroundColor: DIFFICULTY_COLORS.medium.accent }]} />
-              <Text style={s.legendText}>중</Text>
-            </View>
-            <View style={s.legendItem}>
-              <View style={[s.legendDot, { backgroundColor: DIFFICULTY_COLORS.low.accent }]} />
-              <Text style={s.legendText}>하</Text>
-            </View>
-            <View style={s.legendItem}>
-              <View style={[s.legendDot, s.calDotPending]} />
-              <Text style={s.legendText}>미완료</Text>
-            </View>
-          </View>
-        </View>
+        <CalendarSection plans={plans} progressLogs={progressLogs} now={now} ym={ym} />
       </ScrollView>
     </View>
   );
 }
+
+function AdminTeacherDashboard() {
+  const insets = useSafeAreaInsets();
+  const { user, plans, classes, allUsers, progressLogs } = useApp();
+  const webTopInset = Platform.OS === "web" ? 67 : 0;
+
+  const isAdmin = user?.role === "admin";
+  const now = new Date();
+  const ym = getYearMonth(now);
+  const monthNames = ["1월", "2월", "3월", "4월", "5월", "6월", "7월", "8월", "9월", "10월", "11월", "12월"];
+  const difficulties: Difficulty[] = ["high", "medium", "low"];
+
+  const allDates = new Set<string>();
+  plans.filter((p) => p.yearMonth === ym).forEach((p) => allDates.add(p.date));
+  const totalDates = allDates.size;
+
+  const relevantClasses = isAdmin ? classes : classes.filter((c) => c.id === user?.classId);
+
+  const classStats = relevantClasses.map((cls) => {
+    const students = allUsers.filter((u) => u.classId === cls.id && u.role === "student");
+    return { cls, studentCount: students.length };
+  });
+
+  const totalStudents = isAdmin
+    ? allUsers.filter((u) => u.role === "student").length
+    : allUsers.filter((u) => u.classId === user?.classId && u.role === "student").length;
+
+  return (
+    <View style={[s.container, { paddingTop: insets.top + webTopInset }]}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.scrollContent}>
+        <Text style={s.screenTitle}>{monthNames[now.getMonth()]} 대시보드</Text>
+
+        <View style={s.personalCard}>
+          <View style={s.cardHeader}>
+            <Ionicons name="stats-chart" size={24} color={Colors.palette.gold} />
+            <Text style={s.cardTitle}>{isAdmin ? "전체 현황" : "반 현황"}</Text>
+          </View>
+          <View style={s.bigStatRow}>
+            <View style={s.bigStat}>
+              <Text style={s.bigStatValue}>{totalStudents}</Text>
+              <Text style={s.bigStatLabel}>학생 수</Text>
+            </View>
+            <View style={s.bigStatDivider} />
+            <View style={s.bigStat}>
+              <Text style={s.bigStatValue}>{totalDates}</Text>
+              <Text style={s.bigStatLabel}>이달 계획일</Text>
+            </View>
+            {isAdmin && (
+              <>
+                <View style={s.bigStatDivider} />
+                <View style={s.bigStat}>
+                  <Text style={s.bigStatValue}>{classes.length}</Text>
+                  <Text style={s.bigStatLabel}>반 수</Text>
+                </View>
+              </>
+            )}
+          </View>
+        </View>
+
+        <View style={s.overviewCard}>
+          <View style={s.cardHeader}>
+            <Ionicons name="calendar" size={24} color={Colors.light.tint} />
+            <Text style={s.cardTitle}>난이도별 계획 현황</Text>
+          </View>
+          {totalDates === 0 ? (
+            <Text style={s.emptyText}>아직 등록된 계획이 없습니다</Text>
+          ) : (
+            difficulties.map((d, i) => {
+              const count = plans.filter((p) => p.yearMonth === ym && p.difficulty === d).length;
+              const colors = DIFFICULTY_COLORS[d];
+              const ratio = totalDates > 0 ? Math.round((count / totalDates) * 100) : 0;
+              return (
+                <View key={d} style={s.diffRow}>
+                  <View style={s.diffRowLeft}>
+                    <View style={[s.diffDot, { backgroundColor: colors.accent }]} />
+                    <Text style={s.diffLabel}>{DIFFICULTY_LABELS[d]}</Text>
+                    <Text style={s.diffCount}>{count}개</Text>
+                  </View>
+                  <AnimatedBar percent={ratio} color={colors.accent} delay={i * 150} />
+                  <Text style={[s.diffPercent, { color: colors.text }]}>{ratio}%</Text>
+                </View>
+              );
+            })
+          )}
+        </View>
+
+        {classStats.length > 0 && (
+          <View style={s.classCard}>
+            <View style={s.cardHeader}>
+              <Ionicons name="people" size={24} color={Colors.light.tint} />
+              <Text style={s.cardTitle}>반별 학생 현황</Text>
+            </View>
+            {classStats.map((cs) => (
+              <View key={cs.cls.id} style={ad.classRow}>
+                <Ionicons name="people" size={16} color={Colors.light.textSecondary} />
+                <Text style={ad.className}>{cs.cls.name}</Text>
+                <Text style={ad.classCount}>{cs.studentCount}명</Text>
+              </View>
+            ))}
+          </View>
+        )}
+
+        <Pressable
+          style={ad.viewAllBtn}
+          onPress={() => {
+            router.push("/teacher/progress");
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          }}
+        >
+          <Ionicons name="bar-chart" size={18} color="#fff" />
+          <Text style={ad.viewAllBtnText}>학생별 진도 자세히 보기</Text>
+        </Pressable>
+      </ScrollView>
+    </View>
+  );
+}
+
+function CalendarSection({
+  plans,
+  progressLogs,
+  now,
+  ym,
+}: {
+  plans: any[];
+  progressLogs: Record<string, any>;
+  now: Date;
+  ym: string;
+}) {
+  const allDates = new Set<string>();
+  plans.filter((p: any) => p.yearMonth === ym).forEach((p: any) => allDates.add(p.date));
+
+  return (
+    <View style={s.calendarCard}>
+      <View style={s.cardHeader}>
+        <Ionicons name="calendar" size={24} color={Colors.light.success} />
+        <Text style={s.cardTitle}>이번 달 읽기 달력</Text>
+      </View>
+      <View style={s.calendarGrid}>
+        {["일", "월", "화", "수", "목", "금", "토"].map((day) => (
+          <View key={day} style={s.calDayHeader}>
+            <Text style={s.calDayHeaderText}>{day}</Text>
+          </View>
+        ))}
+        {(() => {
+          const year = now.getFullYear();
+          const month = now.getMonth();
+          const firstDay = new Date(year, month, 1).getDay();
+          const daysInMonth = new Date(year, month + 1, 0).getDate();
+          const cells: React.ReactNode[] = [];
+          const todayStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+
+          for (let i = 0; i < firstDay; i++) {
+            cells.push(<View key={`empty-${i}`} style={s.calCell} />);
+          }
+
+          for (let day = 1; day <= daysInMonth; day++) {
+            const ds = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+            const hasPlan = allDates.has(ds);
+            const done = (["high", "medium", "low"] as Difficulty[]).some((d) => {
+              const key = progressKey(ds, d);
+              return progressLogs[key]?.completed;
+            });
+            const isToday = ds === todayStr;
+
+            let dotColor: string | null = null;
+            if (done) {
+              const selectedDiff = (["high", "medium", "low"] as Difficulty[]).find((d) => {
+                const key = progressKey(ds, d);
+                return progressLogs[key]?.completed;
+              });
+              dotColor = selectedDiff ? DIFFICULTY_COLORS[selectedDiff].accent : Colors.light.success;
+            }
+
+            cells.push(
+              <View key={day} style={[s.calCell, isToday && s.calCellToday]}>
+                <Text style={[s.calCellText, isToday && s.calCellTextToday]}>{day}</Text>
+                {hasPlan && (
+                  <View style={[s.calDot, done ? { backgroundColor: dotColor! } : s.calDotPending]} />
+                )}
+              </View>,
+            );
+          }
+
+          return cells;
+        })()}
+      </View>
+      <View style={s.legendRow}>
+        <View style={s.legendItem}>
+          <View style={[s.legendDot, { backgroundColor: DIFFICULTY_COLORS.high.accent }]} />
+          <Text style={s.legendText}>상</Text>
+        </View>
+        <View style={s.legendItem}>
+          <View style={[s.legendDot, { backgroundColor: DIFFICULTY_COLORS.medium.accent }]} />
+          <Text style={s.legendText}>중</Text>
+        </View>
+        <View style={s.legendItem}>
+          <View style={[s.legendDot, { backgroundColor: DIFFICULTY_COLORS.low.accent }]} />
+          <Text style={s.legendText}>하</Text>
+        </View>
+        <View style={s.legendItem}>
+          <View style={[s.legendDot, s.calDotPending]} />
+          <Text style={s.legendText}>미완료</Text>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+export default function DashboardScreen() {
+  const { user } = useApp();
+
+  if (!user) return null;
+
+  if (user.role === "admin" || user.role === "teacher") {
+    return <AdminTeacherDashboard />;
+  }
+  return <StudentDashboard />;
+}
+
+const ad = StyleSheet.create({
+  classRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.light.border,
+  },
+  className: {
+    flex: 1,
+    fontSize: 15,
+    fontFamily: "NotoSansKR_500Medium",
+    color: Colors.light.text,
+  },
+  classCount: {
+    fontSize: 14,
+    fontFamily: "NotoSansKR_600SemiBold",
+    color: Colors.light.tint,
+  },
+  viewAllBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: Colors.light.tint,
+    borderRadius: 14,
+    paddingVertical: 14,
+    marginTop: 4,
+  },
+  viewAllBtnText: {
+    fontSize: 15,
+    fontFamily: "NotoSansKR_600SemiBold",
+    color: "#fff",
+  },
+});
 
 const s = StyleSheet.create({
   container: {
