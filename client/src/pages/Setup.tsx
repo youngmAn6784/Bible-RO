@@ -471,7 +471,7 @@ export default function Setup() {
         <Book size={36} color="#fff" />
       </div>
       <div style={{ textAlign: "center" }}>
-        <div style={styles.appTitle}>성경 통독 관리</div>
+        <div style={styles.appTitle}>말씀의 길, 바이블로</div>
         <div style={styles.appSubtitle}>매일의 말씀 읽기를 함께합니다</div>
       </div>
       <div

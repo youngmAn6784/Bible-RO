@@ -200,9 +200,6 @@ const styles: Record<string, React.CSSProperties> = {
     padding: "12px 16px",
     backgroundColor: Colors.light.card,
     borderBottom: `1px solid ${Colors.light.border}`,
-    position: "sticky" as const,
-    top: 0,
-    zIndex: 10,
   },
   backButton: {
     background: "none",
