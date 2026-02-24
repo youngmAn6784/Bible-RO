@@ -7,11 +7,20 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { useFonts, NotoSansKR_400Regular, NotoSansKR_500Medium, NotoSansKR_600SemiBold, NotoSansKR_700Bold } from "@expo-google-fonts/noto-sans-kr";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { queryClient } from "@/lib/query-client";
-import { AppProvider } from "@/contexts/AppContext";
+import { AppProvider, useApp } from "@/contexts/AppContext";
+import BiometricLock from "@/components/BiometricLock";
 
 SplashScreen.preventAutoHideAsync();
 
 function RootLayoutNav() {
+  const { isLoading, biometricEnabled, isAuthenticated, user } = useApp();
+
+  if (isLoading) return null;
+
+  if (user && biometricEnabled && !isAuthenticated) {
+    return <BiometricLock />;
+  }
+
   return (
     <Stack screenOptions={{ headerBackTitle: "Back" }}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />

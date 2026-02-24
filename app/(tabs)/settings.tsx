@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
@@ -7,10 +7,12 @@ import {
   ScrollView,
   Platform,
   Modal,
+  Switch,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import * as LocalAuthentication from "expo-local-authentication";
 import { router } from "expo-router";
 import Colors from "@/constants/colors";
 import { useApp } from "@/contexts/AppContext";
@@ -18,11 +20,39 @@ import { ROLE_LABELS } from "@/lib/bible-data";
 
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
-  const { user, classes, updateUser, logout } = useApp();
+  const { user, classes, updateUser, logout, biometricEnabled, setBiometric } = useApp();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
 
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [pendingClassId, setPendingClassId] = useState<string | null>(null);
+  const [biometricAvailable, setBiometricAvailable] = useState(false);
+  const [biometricType, setBiometricType] = useState("");
+
+  useEffect(() => {
+    if (Platform.OS === "web") {
+      setBiometricAvailable(false);
+      return;
+    }
+    (async () => {
+      try {
+        const hasHardware = await LocalAuthentication.hasHardwareAsync();
+        const isEnrolled = await LocalAuthentication.isEnrolledAsync();
+        setBiometricAvailable(hasHardware && isEnrolled);
+        if (hasHardware) {
+          const types = await LocalAuthentication.supportedAuthenticationTypesAsync();
+          if (types.includes(LocalAuthentication.AuthenticationType.FACIAL_RECOGNITION)) {
+            setBiometricType("Face ID");
+          } else if (types.includes(LocalAuthentication.AuthenticationType.FINGERPRINT)) {
+            setBiometricType("지문 인식");
+          } else {
+            setBiometricType("생체 인증");
+          }
+        }
+      } catch {
+        setBiometricAvailable(false);
+      }
+    })();
+  }, []);
 
   if (!user) return null;
 
@@ -155,6 +185,40 @@ export default function SettingsScreen() {
             </View>
           </>
         )}
+
+        <Text style={s.sectionLabel}>보안</Text>
+        <View style={s.section}>
+          <View style={s.biometricItem}>
+            <Ionicons
+              name={biometricType === "Face ID" ? "scan-outline" : "finger-print"}
+              size={20}
+              color={biometricAvailable ? Colors.light.tint : Colors.light.textSecondary}
+            />
+            <View style={s.biometricTextWrap}>
+              <Text style={s.menuItemText}>
+                {biometricType || "생체 인증"} 잠금
+              </Text>
+              <Text style={s.biometricDesc}>
+                {biometricAvailable
+                  ? "앱 실행 시 본인 확인을 요청합니다"
+                  : Platform.OS === "web"
+                    ? "모바일 기기에서만 사용 가능합니다"
+                    : "기기에서 생체 인증을 설정해주세요"}
+              </Text>
+            </View>
+            <Switch
+              value={biometricEnabled}
+              onValueChange={async (val) => {
+                if (val && !biometricAvailable) return;
+                await setBiometric(val);
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              }}
+              disabled={!biometricAvailable}
+              trackColor={{ false: Colors.light.border, true: Colors.light.tint }}
+              thumbColor="#fff"
+            />
+          </View>
+        </View>
 
         <Pressable style={s.logoutBtn} onPress={() => setShowLogoutModal(true)}>
           <Ionicons name="log-out-outline" size={20} color={Colors.light.danger} />
@@ -307,6 +371,21 @@ const s = StyleSheet.create({
     fontSize: 15,
     fontFamily: "NotoSansKR_500Medium",
     color: Colors.light.text,
+  },
+  biometricItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 16,
+    gap: 12,
+  },
+  biometricTextWrap: {
+    flex: 1,
+    gap: 2,
+  },
+  biometricDesc: {
+    fontSize: 12,
+    fontFamily: "NotoSansKR_400Regular",
+    color: Colors.light.textSecondary,
   },
   logoutBtn: {
     flexDirection: "row",

@@ -20,6 +20,8 @@ interface AppContextValue {
   progressLogs: Record<string, ProgressLog>;
   allUsers: UserProfile[];
   isLoading: boolean;
+  biometricEnabled: boolean;
+  isAuthenticated: boolean;
   setupUser: (name: string, role: UserRole, classId: string, personalId: string) => Promise<void>;
   updateUser: (updates: Partial<UserProfile>) => Promise<void>;
   addClass: (name: string) => Promise<void>;
@@ -34,6 +36,8 @@ interface AppContextValue {
   getStreak: () => number;
   logout: () => Promise<void>;
   refreshData: () => Promise<void>;
+  setBiometric: (enabled: boolean) => Promise<void>;
+  setAuthenticated: (val: boolean) => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -45,21 +49,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [progressLogs, setProgressLogs] = useState<Record<string, ProgressLog>>({});
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [biometricEnabled, setBiometricEnabled] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
 
   const loadData = useCallback(async () => {
     try {
-      const [u, c, p, l, au] = await Promise.all([
+      const [u, c, p, l, au, bio] = await Promise.all([
         store.getUserProfile(),
         store.getClasses(),
         store.getReadingPlans(),
         store.getProgressLogs(),
         store.getAllUsers(),
+        store.getBiometricEnabled(),
       ]);
       setUser(u);
       setClasses(c);
       setPlans(p);
       setProgressLogs(l);
       setAllUsers(au);
+      setBiometricEnabled(bio);
+      if (!bio || !u) {
+        setIsAuthenticated(true);
+      }
     } catch (e) {
       console.error("Error loading data:", e);
     } finally {
@@ -202,6 +213,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setPlans([]);
     setProgressLogs({});
     setAllUsers([]);
+    setBiometricEnabled(false);
+    setIsAuthenticated(true);
+  }, []);
+
+  const setBiometric = useCallback(async (enabled: boolean) => {
+    await store.setBiometricEnabled(enabled);
+    setBiometricEnabled(enabled);
+  }, []);
+
+  const setAuthenticated = useCallback((val: boolean) => {
+    setIsAuthenticated(val);
   }, []);
 
   const value = useMemo(
@@ -212,6 +234,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       progressLogs,
       allUsers,
       isLoading,
+      biometricEnabled,
+      isAuthenticated,
       setupUser,
       updateUser,
       addClass,
@@ -226,8 +250,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       getStreak,
       logout,
       refreshData: loadData,
+      setBiometric,
+      setAuthenticated,
     }),
-    [user, classes, plans, progressLogs, allUsers, isLoading, setupUser, updateUser, addClass, deleteClass, addReadingPlan, deleteReadingPlan, savePlans, toggleProgress, getPlanForDate, getPlansForDate, getMonthlyProgress, getStreak, logout, loadData],
+    [user, classes, plans, progressLogs, allUsers, isLoading, biometricEnabled, isAuthenticated, setupUser, updateUser, addClass, deleteClass, addReadingPlan, deleteReadingPlan, savePlans, toggleProgress, getPlanForDate, getPlansForDate, getMonthlyProgress, getStreak, logout, loadData, setBiometric, setAuthenticated],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

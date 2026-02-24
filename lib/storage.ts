@@ -8,6 +8,7 @@ const KEYS = {
   READING_PLANS: "bible_reading_plans",
   PROGRESS_LOGS: "bible_progress_logs",
   ALL_USERS: "bible_all_users",
+  BIOMETRIC_ENABLED: "bible_biometric_enabled",
 };
 
 export async function getUserProfile(): Promise<UserProfile | null> {
@@ -60,6 +61,15 @@ export async function saveProgressLog(date: string, difficulty: Difficulty, comp
   const key = progressKey(date, difficulty);
   logs[key] = { date, difficulty, completed };
   await AsyncStorage.setItem(KEYS.PROGRESS_LOGS, JSON.stringify(logs));
+}
+
+export async function getBiometricEnabled(): Promise<boolean> {
+  const data = await AsyncStorage.getItem(KEYS.BIOMETRIC_ENABLED);
+  return data === "true";
+}
+
+export async function setBiometricEnabled(enabled: boolean): Promise<void> {
+  await AsyncStorage.setItem(KEYS.BIOMETRIC_ENABLED, enabled ? "true" : "false");
 }
 
 export async function clearAllData(): Promise<void> {

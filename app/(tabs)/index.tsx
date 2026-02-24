@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useEffect } from "react";
 import {
   View,
   Text,
@@ -606,8 +606,13 @@ function StudentHomeScreen() {
 export default function TodayScreen() {
   const { user, isLoading } = useApp();
 
-  if (isLoading) return null;
-  if (!user) return null;
+  useEffect(() => {
+    if (!isLoading && !user) {
+      router.replace("/setup");
+    }
+  }, [isLoading, user]);
+
+  if (isLoading || !user) return null;
 
   if (user.role === "admin") return <AdminHomeScreen />;
   if (user.role === "teacher") return <TeacherHomeScreen />;
