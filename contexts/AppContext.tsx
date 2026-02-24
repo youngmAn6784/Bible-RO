@@ -5,6 +5,7 @@ import {
   type ReadingPlan,
   type ProgressLog,
   type UserProfile,
+  type UserRole,
   type Difficulty,
   getDateString,
   getYearMonth,
@@ -19,7 +20,7 @@ interface AppContextValue {
   progressLogs: Record<string, ProgressLog>;
   allUsers: UserProfile[];
   isLoading: boolean;
-  setupUser: (name: string, role: "student" | "admin", classId: string) => Promise<void>;
+  setupUser: (name: string, role: UserRole, classId: string) => Promise<void>;
   updateUser: (updates: Partial<UserProfile>) => Promise<void>;
   addClass: (name: string) => Promise<void>;
   deleteClass: (id: string) => Promise<void>;
@@ -28,6 +29,7 @@ interface AppContextValue {
   savePlans: (plans: ReadingPlan[]) => Promise<void>;
   toggleProgress: (date: string, difficulty: Difficulty) => Promise<void>;
   getPlanForDate: (date: string, difficulty: Difficulty) => ReadingPlan | null;
+  getPlansForDate: (date: string) => { high: ReadingPlan | null; medium: ReadingPlan | null; low: ReadingPlan | null };
   getMonthlyProgress: (difficulty: Difficulty) => { total: number; completed: number; percent: number };
   getStreak: () => number;
   logout: () => Promise<void>;
@@ -69,7 +71,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     loadData();
   }, [loadData]);
 
-  const setupUser = useCallback(async (name: string, role: "student" | "admin", classId: string) => {
+  const setupUser = useCallback(async (name: string, role: UserRole, classId: string) => {
     const profile: UserProfile = {
       id: Crypto.randomUUID(),
       name,
@@ -137,6 +139,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return plans.find((p) => p.date === date && p.difficulty === difficulty) || null;
   }, [plans]);
 
+  const getPlansForDate = useCallback((date: string) => {
+    return {
+      high: plans.find((p) => p.date === date && p.difficulty === "high") || null,
+      medium: plans.find((p) => p.date === date && p.difficulty === "medium") || null,
+      low: plans.find((p) => p.date === date && p.difficulty === "low") || null,
+    };
+  }, [plans]);
+
   const getMonthlyProgress = useCallback((difficulty: Difficulty) => {
     const ym = getYearMonth(new Date());
     const monthPlans = plans.filter((p) => p.yearMonth === ym && p.difficulty === difficulty);
@@ -197,12 +207,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       savePlans,
       toggleProgress,
       getPlanForDate,
+      getPlansForDate,
       getMonthlyProgress,
       getStreak,
       logout,
       refreshData: loadData,
     }),
-    [user, classes, plans, progressLogs, allUsers, isLoading, setupUser, updateUser, addClass, deleteClass, addReadingPlan, deleteReadingPlan, savePlans, toggleProgress, getPlanForDate, getMonthlyProgress, getStreak, logout, loadData],
+    [user, classes, plans, progressLogs, allUsers, isLoading, setupUser, updateUser, addClass, deleteClass, addReadingPlan, deleteReadingPlan, savePlans, toggleProgress, getPlanForDate, getPlansForDate, getMonthlyProgress, getStreak, logout, loadData],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

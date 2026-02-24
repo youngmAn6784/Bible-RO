@@ -68,6 +68,13 @@ export const BIBLE_BOOKS = [
 ];
 
 export type Difficulty = "high" | "medium" | "low";
+export type UserRole = "admin" | "teacher" | "student";
+
+export const ROLE_LABELS: Record<UserRole, string> = {
+  admin: "관리자",
+  teacher: "교사",
+  student: "학생",
+};
 
 export const DIFFICULTY_LABELS: Record<Difficulty, string> = {
   high: "상",
@@ -75,10 +82,10 @@ export const DIFFICULTY_LABELS: Record<Difficulty, string> = {
   low: "하",
 };
 
-export const DIFFICULTY_COLORS: Record<Difficulty, { bg: string; text: string }> = {
-  high: { bg: "#FEE2E2", text: "#DC2626" },
-  medium: { bg: "#FEF3C7", text: "#D97706" },
-  low: { bg: "#D1FAE5", text: "#059669" },
+export const DIFFICULTY_COLORS: Record<Difficulty, { bg: string; text: string; accent: string }> = {
+  high: { bg: "#FEE2E2", text: "#DC2626", accent: "#EF4444" },
+  medium: { bg: "#FEF3C7", text: "#D97706", accent: "#F59E0B" },
+  low: { bg: "#D1FAE5", text: "#059669", accent: "#10B981" },
 };
 
 export interface BibleClass {
@@ -103,7 +110,7 @@ export interface ProgressLog {
 export interface UserProfile {
   id: string;
   name: string;
-  role: "student" | "admin";
+  role: UserRole;
   classId: string;
 }
 
@@ -121,4 +128,9 @@ export function getDaysInMonth(year: number, month: number): number {
 
 export function progressKey(date: string, difficulty: Difficulty): string {
   return `${date}_${difficulty}`;
+}
+
+export function parseDateString(ds: string): Date {
+  const [y, m, d] = ds.split("-").map(Number);
+  return new Date(y, m - 1, d);
 }
