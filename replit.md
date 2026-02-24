@@ -34,7 +34,7 @@ Preferred communication style: Simple, everyday language.
 - **Shared Schema**: `shared/schema.ts` uses drizzle-orm with drizzle-zod for schema validation, shared between server and client via path alias `@shared/*`
 
 ### Key Data Models (Client-side in `lib/bible-data.ts`)
-- **UserProfile**: Name, role (admin/teacher/student), class assignment
+- **UserProfile**: Name, personalId (unique 3-6 char alphanumeric code for duplicate/同名 prevention), role (admin/teacher/student), class assignment
 - **UserRole**: Three tiers — admin (관리자: full management), teacher (교사: class monitoring), student (학생: reading tracking)
 - **BibleClass**: Group/class organization
 - **ReadingPlan**: Bible passages assigned by date, difficulty level (high/medium/low), and year-month
