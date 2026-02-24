@@ -5,7 +5,6 @@ import {
   StyleSheet,
   ScrollView,
   Platform,
-  ActivityIndicator,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -60,28 +59,12 @@ export default function DashboardScreen() {
   const { user, isLoading, plans, progressLogs, allUsers, classes } = useApp();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
 
-  if (isLoading) {
-    return (
-      <View style={[s.loadingContainer, { paddingTop: insets.top + webTopInset }]}>
-        <ActivityIndicator size="large" color={Colors.light.tint} />
-      </View>
-    );
-  }
-
-  if (!user) {
-    return (
-      <View style={[s.loadingContainer, { paddingTop: insets.top + webTopInset }]}>
-        <ActivityIndicator size="large" color={Colors.light.tint} />
-      </View>
-    );
-  }
-
   const now = new Date();
   const ym = getYearMonth(now);
   const monthNames = ["1월", "2월", "3월", "4월", "5월", "6월", "7월", "8월", "9월", "10월", "11월", "12월"];
 
-  const classUsers = allUsers.filter((u) => u.classId === user.classId);
-  const className = classes.find((c) => c.id === user.classId)?.name || "미지정";
+  const classUsers = user ? allUsers.filter((u) => u.classId === user.classId) : [];
+  const className = user ? (classes.find((c) => c.id === user.classId)?.name || "미지정") : "미지정";
 
   const allDates = new Set<string>();
   plans.filter((p) => p.yearMonth === ym).forEach((p) => allDates.add(p.date));
@@ -276,12 +259,6 @@ const s = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: Colors.light.background,
-  },
-  loadingContainer: {
-    flex: 1,
-    backgroundColor: Colors.light.background,
-    alignItems: "center",
-    justifyContent: "center",
   },
   scrollContent: {
     padding: 20,
