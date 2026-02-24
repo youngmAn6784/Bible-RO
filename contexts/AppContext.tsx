@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, useMemo, ReactNode, useCallback } from "react";
 import * as Crypto from "expo-crypto";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   type BibleClass,
   type ReadingPlan,
@@ -11,7 +12,12 @@ import {
   getYearMonth,
   progressKey,
 } from "@/lib/bible-data";
-import * as store from "@/lib/storage";
+import * as api from "@/lib/api";
+
+const LOCAL_KEYS = {
+  USER_PROFILE: "bible_user_profile",
+  BIOMETRIC_ENABLED: "bible_biometric_enabled",
+};
 
 interface AppContextValue {
   user: UserProfile | null;
@@ -23,6 +29,7 @@ interface AppContextValue {
   biometricEnabled: boolean;
   isAuthenticated: boolean;
   setupUser: (name: string, role: UserRole, classId: string, personalId: string) => Promise<void>;
+  loginUser: (personalId: string, name: string) => Promise<void>;
   updateUser: (updates: Partial<UserProfile>) => Promise<void>;
   addClass: (name: string) => Promise<void>;
   deleteClass: (id: string) => Promise<void>;
@@ -52,91 +59,103 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [biometricEnabled, setBiometricEnabled] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
 
-  const loadData = useCallback(async () => {
+  const loadServerData = useCallback(async (currentUser: UserProfile | null) => {
     try {
-      const [u, c, p, l, au, bio] = await Promise.all([
-        store.getUserProfile(),
-        store.getClasses(),
-        store.getReadingPlans(),
-        store.getProgressLogs(),
-        store.getAllUsers(),
-        store.getBiometricEnabled(),
+      const [c, p, au] = await Promise.all([
+        api.apiGetClasses(),
+        api.apiGetPlans(),
+        api.apiGetUsers(),
       ]);
-      setUser(u);
       setClasses(c);
       setPlans(p);
-      setProgressLogs(l);
       setAllUsers(au);
-      setBiometricEnabled(bio);
-      if (!bio || !u) {
+
+      if (currentUser) {
+        const logs = await api.apiGetProgress(currentUser.id);
+        setProgressLogs(logs);
+      }
+    } catch (e) {
+      console.error("Error loading server data:", e);
+    }
+  }, []);
+
+  const loadData = useCallback(async () => {
+    try {
+      const [savedUser, bio] = await Promise.all([
+        AsyncStorage.getItem(LOCAL_KEYS.USER_PROFILE),
+        AsyncStorage.getItem(LOCAL_KEYS.BIOMETRIC_ENABLED),
+      ]);
+
+      const u: UserProfile | null = savedUser ? JSON.parse(savedUser) : null;
+      setUser(u);
+      setBiometricEnabled(bio === "true");
+
+      if (!bio || bio !== "true" || !u) {
         setIsAuthenticated(true);
       }
+
+      await loadServerData(u);
     } catch (e) {
       console.error("Error loading data:", e);
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [loadServerData]);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
 
   const setupUser = useCallback(async (name: string, role: UserRole, classId: string, personalId: string) => {
-    const profile: UserProfile = {
-      id: Crypto.randomUUID(),
-      personalId,
-      name,
-      role,
-      classId,
-    };
-    await store.saveUserProfile(profile);
-    setUser(profile);
-    const au = await store.getAllUsers();
-    setAllUsers(au);
-  }, []);
+    const serverUser = await api.apiRegister(personalId, name, role, classId);
+    await AsyncStorage.setItem(LOCAL_KEYS.USER_PROFILE, JSON.stringify(serverUser));
+    setUser(serverUser);
+    await loadServerData(serverUser);
+  }, [loadServerData]);
+
+  const loginUser = useCallback(async (personalId: string, name: string) => {
+    const serverUser = await api.apiLogin(personalId, name);
+    await AsyncStorage.setItem(LOCAL_KEYS.USER_PROFILE, JSON.stringify(serverUser));
+    setUser(serverUser);
+    await loadServerData(serverUser);
+  }, [loadServerData]);
 
   const updateUser = useCallback(async (updates: Partial<UserProfile>) => {
     if (!user) return;
-    const updated = { ...user, ...updates };
-    await store.saveUserProfile(updated);
+    const updated = await api.apiUpdateUser(user.id, updates);
+    await AsyncStorage.setItem(LOCAL_KEYS.USER_PROFILE, JSON.stringify(updated));
     setUser(updated);
-    const au = await store.getAllUsers();
+    const au = await api.apiGetUsers();
     setAllUsers(au);
   }, [user]);
 
   const addClass = useCallback(async (name: string) => {
-    const newClass: BibleClass = { id: Crypto.randomUUID(), name };
-    const updated = [...classes, newClass];
-    await store.saveClasses(updated);
-    setClasses(updated);
-  }, [classes]);
+    const newClass = await api.apiAddClass(name);
+    setClasses((prev) => [...prev, newClass]);
+  }, []);
 
   const deleteClass = useCallback(async (id: string) => {
-    const updated = classes.filter((c) => c.id !== id);
-    await store.saveClasses(updated);
-    setClasses(updated);
-  }, [classes]);
+    await api.apiDeleteClass(id);
+    setClasses((prev) => prev.filter((c) => c.id !== id));
+  }, []);
 
   const addReadingPlan = useCallback(async (plan: Omit<ReadingPlan, "id">) => {
-    const newPlan: ReadingPlan = { ...plan, id: Crypto.randomUUID() };
-    const updated = [...plans, newPlan];
-    await store.saveReadingPlans(updated);
-    setPlans(updated);
-  }, [plans]);
+    const newPlan = await api.apiAddPlan(plan);
+    setPlans((prev) => [...prev, newPlan]);
+  }, []);
 
   const deleteReadingPlan = useCallback(async (id: string) => {
-    const updated = plans.filter((p) => p.id !== id);
-    await store.saveReadingPlans(updated);
-    setPlans(updated);
-  }, [plans]);
+    await api.apiDeletePlan(id);
+    setPlans((prev) => prev.filter((p) => p.id !== id));
+  }, []);
 
   const savePlans = useCallback(async (newPlans: ReadingPlan[]) => {
-    await store.saveReadingPlans(newPlans);
-    setPlans(newPlans);
+    const saved = await api.apiSavePlans(newPlans);
+    setPlans(saved);
   }, []);
 
   const toggleProgress = useCallback(async (date: string, difficulty: Difficulty) => {
+    if (!user) return;
     const key = progressKey(date, difficulty);
     const current = progressLogs[key];
     const willComplete = !(current?.completed);
@@ -148,17 +167,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
       for (const od of otherDiffs) {
         const ok = progressKey(date, od);
         if (progressLogs[ok]?.completed) {
-          await store.saveProgressLog(date, od, false);
+          await api.apiSaveProgress(user.id, date, od, false);
           updates[ok] = { date, difficulty: od, completed: false };
         }
       }
     }
 
-    await store.saveProgressLog(date, difficulty, willComplete);
+    await api.apiSaveProgress(user.id, date, difficulty, willComplete);
     updates[key] = { date, difficulty, completed: willComplete };
 
     setProgressLogs((prev) => ({ ...prev, ...updates }));
-  }, [progressLogs]);
+  }, [user, progressLogs]);
 
   const getPlanForDate = useCallback((date: string, difficulty: Difficulty): ReadingPlan | null => {
     return plans.find((p) => p.date === date && p.difficulty === difficulty) || null;
@@ -207,18 +226,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [plans, progressLogs]);
 
   const logout = useCallback(async () => {
-    await store.clearAllData();
+    await AsyncStorage.removeItem(LOCAL_KEYS.USER_PROFILE);
+    await AsyncStorage.removeItem(LOCAL_KEYS.BIOMETRIC_ENABLED);
     setUser(null);
-    setClasses([]);
-    setPlans([]);
     setProgressLogs({});
-    setAllUsers([]);
     setBiometricEnabled(false);
     setIsAuthenticated(true);
   }, []);
 
   const setBiometric = useCallback(async (enabled: boolean) => {
-    await store.setBiometricEnabled(enabled);
+    await AsyncStorage.setItem(LOCAL_KEYS.BIOMETRIC_ENABLED, enabled ? "true" : "false");
     setBiometricEnabled(enabled);
   }, []);
 
@@ -237,6 +254,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       biometricEnabled,
       isAuthenticated,
       setupUser,
+      loginUser,
       updateUser,
       addClass,
       deleteClass,
@@ -253,7 +271,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setBiometric,
       setAuthenticated,
     }),
-    [user, classes, plans, progressLogs, allUsers, isLoading, biometricEnabled, isAuthenticated, setupUser, updateUser, addClass, deleteClass, addReadingPlan, deleteReadingPlan, savePlans, toggleProgress, getPlanForDate, getPlansForDate, getMonthlyProgress, getStreak, logout, loadData, setBiometric, setAuthenticated],
+    [user, classes, plans, progressLogs, allUsers, isLoading, biometricEnabled, isAuthenticated, setupUser, loginUser, updateUser, addClass, deleteClass, addReadingPlan, deleteReadingPlan, savePlans, toggleProgress, getPlanForDate, getPlansForDate, getMonthlyProgress, getStreak, logout, loadData, setBiometric, setAuthenticated],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

@@ -8,7 +8,7 @@ import {
   ScrollView,
   Platform,
   ActivityIndicator,
-  Alert,
+  Modal,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -26,7 +26,9 @@ const ROLES: { key: UserRole; icon: keyof typeof Ionicons.glyphMap; label: strin
 
 export default function SetupScreen() {
   const insets = useSafeAreaInsets();
-  const { setupUser, classes, addClass, allUsers } = useApp();
+  const { setupUser, loginUser, classes, addClass, allUsers } = useApp();
+
+  const [mode, setMode] = useState<"choice" | "register" | "login">("choice");
   const [step, setStep] = useState(0);
   const [name, setName] = useState("");
   const [personalId, setPersonalId] = useState("");
@@ -35,6 +37,8 @@ export default function SetupScreen() {
   const [selectedClassId, setSelectedClassId] = useState("");
   const [newClassName, setNewClassName] = useState("");
   const [saving, setSaving] = useState(false);
+  const [loginError, setLoginError] = useState("");
+  const [errorModal, setErrorModal] = useState("");
 
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const needsClassStep = role !== "admin";
@@ -46,7 +50,7 @@ export default function SetupScreen() {
       setIdError("");
     } else if (upper.length < 3) {
       setIdError("3자 이상 입력해주세요");
-    } else if (allUsers.some((u) => u.personalId === upper)) {
+    } else if (mode === "register" && allUsers.some((u) => u.personalId === upper)) {
       setIdError("이미 사용 중인 ID입니다");
     } else {
       setIdError("");
@@ -60,21 +64,47 @@ export default function SetupScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   };
 
+  const showError = (msg: string) => {
+    setErrorModal(msg);
+  };
+
+  const handleLogin = async () => {
+    if (!personalId || personalId.length < 3) {
+      showError("개인 ID를 3자 이상 입력해주세요.");
+      return;
+    }
+    if (!name.trim()) {
+      showError("이름을 입력해주세요.");
+      return;
+    }
+    setSaving(true);
+    setLoginError("");
+    try {
+      await loginUser(personalId, name.trim());
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      router.replace("/(tabs)");
+    } catch (e: any) {
+      setLoginError(e.message || "로그인에 실패했습니다");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleFinish = async () => {
     if (!name.trim()) {
-      Alert.alert("알림", "이름을 입력해주세요.");
+      showError("이름을 입력해주세요.");
       return;
     }
     if (!personalId || personalId.length < 3) {
-      Alert.alert("알림", "개인 ID를 3자 이상 입력해주세요.");
+      showError("개인 ID를 3자 이상 입력해주세요.");
       return;
     }
     if (allUsers.some((u) => u.personalId === personalId)) {
-      Alert.alert("알림", "이미 사용 중인 ID입니다. 다른 ID를 입력해주세요.");
+      showError("이미 사용 중인 ID입니다. 다른 ID를 입력해주세요.");
       return;
     }
     if (role === "student" && !selectedClassId) {
-      Alert.alert("알림", "반을 선택해주세요.");
+      showError("반을 선택해주세요.");
       return;
     }
     setSaving(true);
@@ -82,14 +112,153 @@ export default function SetupScreen() {
       await setupUser(name.trim(), role, role === "admin" ? "" : selectedClassId, personalId);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       router.replace("/(tabs)");
-    } catch (e) {
-      Alert.alert("오류", "설정 중 문제가 발생했습니다.");
+    } catch (e: any) {
+      showError(e.message || "설정 중 문제가 발생했습니다.");
     } finally {
       setSaving(false);
     }
   };
 
-  const isIdValid = personalId.length >= 3 && !allUsers.some((u) => u.personalId === personalId);
+  const isIdValid = personalId.length >= 3 && (mode === "login" || !allUsers.some((u) => u.personalId === personalId));
+
+  if (mode === "choice") {
+    return (
+      <View style={[s.container, { paddingTop: insets.top + webTopInset }]}>
+        <ScrollView contentContainerStyle={s.scrollContent} showsVerticalScrollIndicator={false}>
+          <View style={s.choiceHeader}>
+            <Ionicons name="book" size={56} color={Colors.light.tint} />
+            <Text style={s.choiceTitle}>성경 통독 관리</Text>
+            <Text style={s.choiceSubtitle}>매일 말씀을 읽고 함께 성장해요</Text>
+          </View>
+
+          <Pressable
+            style={s.choiceCard}
+            onPress={() => {
+              setMode("register");
+              setStep(0);
+              setName("");
+              setPersonalId("");
+              setIdError("");
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            }}
+          >
+            <View style={s.choiceIconWrap}>
+              <Ionicons name="person-add" size={28} color={Colors.light.tint} />
+            </View>
+            <View style={s.choiceTextWrap}>
+              <Text style={s.choiceCardTitle}>처음 사용합니다</Text>
+              <Text style={s.choiceCardDesc}>새 계정을 만들어 시작합니다</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={Colors.light.textSecondary} />
+          </Pressable>
+
+          <Pressable
+            style={s.choiceCard}
+            onPress={() => {
+              setMode("login");
+              setName("");
+              setPersonalId("");
+              setIdError("");
+              setLoginError("");
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            }}
+          >
+            <View style={s.choiceIconWrap}>
+              <Ionicons name="log-in" size={28} color={Colors.light.success} />
+            </View>
+            <View style={s.choiceTextWrap}>
+              <Text style={s.choiceCardTitle}>이미 계정이 있습니다</Text>
+              <Text style={s.choiceCardDesc}>개인 ID와 이름으로 로그인합니다</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={Colors.light.textSecondary} />
+          </Pressable>
+        </ScrollView>
+      </View>
+    );
+  }
+
+  if (mode === "login") {
+    return (
+      <View style={[s.container, { paddingTop: insets.top + webTopInset }]}>
+        <ScrollView
+          contentContainerStyle={s.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          <Pressable style={s.backLink} onPress={() => setMode("choice")}>
+            <Ionicons name="chevron-back" size={20} color={Colors.light.tint} />
+            <Text style={s.backLinkText}>돌아가기</Text>
+          </Pressable>
+
+          <Text style={s.title}>로그인</Text>
+          <Text style={s.subtitle}>등록할 때 사용한 개인 ID와 이름을 입력하세요</Text>
+
+          <View style={s.inputWrap}>
+            <Text style={s.fieldLabel}>개인 ID</Text>
+            <TextInput
+              style={[s.input, s.idInput]}
+              placeholder="개인 ID 입력"
+              placeholderTextColor={Colors.light.textSecondary}
+              value={personalId}
+              onChangeText={(text) => {
+                const upper = text.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+                setPersonalId(upper);
+                setLoginError("");
+              }}
+              autoCapitalize="characters"
+              maxLength={6}
+              autoFocus
+            />
+
+            <Text style={[s.fieldLabel, { marginTop: 20 }]}>이름</Text>
+            <TextInput
+              style={s.input}
+              placeholder="이름 입력"
+              placeholderTextColor={Colors.light.textSecondary}
+              value={name}
+              onChangeText={(text) => {
+                setName(text);
+                setLoginError("");
+              }}
+            />
+
+            {loginError ? (
+              <View style={s.loginErrorWrap}>
+                <Ionicons name="alert-circle" size={16} color={Colors.light.danger} />
+                <Text style={s.loginErrorText}>{loginError}</Text>
+              </View>
+            ) : null}
+          </View>
+        </ScrollView>
+
+        <View style={[s.bottomWrap, { paddingBottom: Math.max(insets.bottom, 16) + (Platform.OS === "web" ? 34 : 0) }]}>
+          <Pressable
+            style={[s.nextBtn, (!personalId || personalId.length < 3 || !name.trim()) && { opacity: 0.4 }]}
+            onPress={handleLogin}
+            disabled={!personalId || personalId.length < 3 || !name.trim() || saving}
+          >
+            {saving ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <Text style={s.nextBtnText}>로그인</Text>
+            )}
+          </Pressable>
+        </View>
+
+        <Modal visible={!!errorModal} transparent animationType="fade">
+          <View style={s.modalOverlay}>
+            <View style={s.modalBox}>
+              <Text style={s.modalTitle}>알림</Text>
+              <Text style={s.modalMsg}>{errorModal}</Text>
+              <Pressable style={s.modalBtn} onPress={() => setErrorModal("")}>
+                <Text style={s.modalBtnText}>확인</Text>
+              </Pressable>
+            </View>
+          </View>
+        </Modal>
+      </View>
+    );
+  }
 
   const allSteps: { title: string; subtitle: string; content: React.ReactNode }[] = [
     {
@@ -247,6 +416,11 @@ export default function SetupScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
+        <Pressable style={s.backLink} onPress={() => { setMode("choice"); setStep(0); }}>
+          <Ionicons name="chevron-back" size={20} color={Colors.light.tint} />
+          <Text style={s.backLinkText}>돌아가기</Text>
+        </Pressable>
+
         <View style={s.progressWrap}>
           {allSteps.map((_, i) => (
             <View key={i} style={[s.progressDot, i <= step && s.progressDotActive]} />
@@ -296,6 +470,18 @@ export default function SetupScreen() {
           </Pressable>
         </View>
       </View>
+
+      <Modal visible={!!errorModal} transparent animationType="fade">
+        <View style={s.modalOverlay}>
+          <View style={s.modalBox}>
+            <Text style={s.modalTitle}>알림</Text>
+            <Text style={s.modalMsg}>{errorModal}</Text>
+            <Pressable style={s.modalBtn} onPress={() => setErrorModal("")}>
+              <Text style={s.modalBtnText}>확인</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -308,6 +494,66 @@ const s = StyleSheet.create({
   scrollContent: {
     padding: 24,
     paddingBottom: 120,
+  },
+  choiceHeader: {
+    alignItems: "center",
+    paddingTop: 40,
+    paddingBottom: 48,
+    gap: 12,
+  },
+  choiceTitle: {
+    fontSize: 28,
+    fontFamily: "NotoSansKR_700Bold",
+    color: Colors.light.text,
+  },
+  choiceSubtitle: {
+    fontSize: 15,
+    fontFamily: "NotoSansKR_400Regular",
+    color: Colors.light.textSecondary,
+  },
+  choiceCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: Colors.light.card,
+    borderRadius: 16,
+    padding: 20,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+    gap: 16,
+  },
+  choiceIconWrap: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: Colors.light.tintLight,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  choiceTextWrap: {
+    flex: 1,
+    gap: 2,
+  },
+  choiceCardTitle: {
+    fontSize: 17,
+    fontFamily: "NotoSansKR_600SemiBold",
+    color: Colors.light.text,
+  },
+  choiceCardDesc: {
+    fontSize: 13,
+    fontFamily: "NotoSansKR_400Regular",
+    color: Colors.light.textSecondary,
+  },
+  backLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    marginBottom: 24,
+  },
+  backLinkText: {
+    fontSize: 15,
+    fontFamily: "NotoSansKR_500Medium",
+    color: Colors.light.tint,
   },
   progressWrap: {
     flexDirection: "row",
@@ -395,6 +641,21 @@ const s = StyleSheet.create({
     color: Colors.light.textSecondary,
     marginTop: 10,
     lineHeight: 18,
+  },
+  loginErrorWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 16,
+    padding: 14,
+    backgroundColor: "#FEE2E2",
+    borderRadius: 12,
+  },
+  loginErrorText: {
+    fontSize: 14,
+    fontFamily: "NotoSansKR_500Medium",
+    color: Colors.light.danger,
+    flex: 1,
   },
   roleWrap: {
     gap: 12,
@@ -518,6 +779,46 @@ const s = StyleSheet.create({
   },
   nextBtnText: {
     fontSize: 16,
+    fontFamily: "NotoSansKR_600SemiBold",
+    color: "#fff",
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.4)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 20,
+  },
+  modalBox: {
+    backgroundColor: "#fff",
+    borderRadius: 20,
+    padding: 24,
+    width: "100%",
+    maxWidth: 320,
+    alignItems: "center",
+    gap: 12,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontFamily: "NotoSansKR_700Bold",
+    color: Colors.light.text,
+  },
+  modalMsg: {
+    fontSize: 15,
+    fontFamily: "NotoSansKR_400Regular",
+    color: Colors.light.textSecondary,
+    textAlign: "center",
+    lineHeight: 22,
+  },
+  modalBtn: {
+    backgroundColor: Colors.light.tint,
+    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 32,
+    marginTop: 4,
+  },
+  modalBtnText: {
+    fontSize: 15,
     fontFamily: "NotoSansKR_600SemiBold",
     color: "#fff",
   },
