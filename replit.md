@@ -34,11 +34,19 @@ Preferred communication style: Simple, everyday language.
 - **Shared Schema**: `shared/schema.ts` uses drizzle-orm with drizzle-zod for schema validation, shared between server and client via path alias `@shared/*`
 
 ### Key Data Models (Client-side in `lib/bible-data.ts`)
-- **UserProfile**: Name, role (student/admin), class assignment
+- **UserProfile**: Name, role (admin/teacher/student), class assignment
+- **UserRole**: Three tiers — admin (관리자: full management), teacher (교사: class monitoring), student (학생: reading tracking)
 - **BibleClass**: Group/class organization
 - **ReadingPlan**: Bible passages assigned by date, difficulty level (high/medium/low), and year-month
 - **ProgressLog**: Tracks completion of reading assignments per date and difficulty
-- **Difficulty Levels**: Three tiers (상/중/하) with color coding
+- **Difficulty Levels**: Three tiers (상/중/하) with color coding — all shown simultaneously per date
+
+### Key Screens
+- **Today (index)**: Date-first navigation with week selector. Shows all 3 difficulty levels at once for the selected date. Supports past/future date completion.
+- **Dashboard**: Monthly progress overview with difficulty selector and calendar view
+- **Settings**: Profile, class selection, role-specific admin/teacher menus
+- **Teacher Progress (/teacher/progress)**: Student progress monitoring by class (accessible to teachers and admins)
+- **Admin Plans/Classes (/admin/*)**: Reading plan and class management (admin only)
 
 ### Build & Deployment
 - **Development**: Two processes — `expo:dev` for the Expo dev server and `server:dev` for the Express backend
