@@ -20,7 +20,7 @@ import { type UserRole } from "@/lib/bible-data";
 
 const ROLES: { key: UserRole; icon: keyof typeof Ionicons.glyphMap; label: string; desc: string }[] = [
   { key: "student", icon: "person", label: "학생", desc: "매일 할당된 범위를 읽고 체크합니다" },
-  { key: "teacher", icon: "school", label: "교사", desc: "반을 관리하고 학생 현황을 확인합니다" },
+  { key: "teacher", icon: "school", label: "교사", desc: "반 학생들의 읽기 현황을 확인합니다" },
   { key: "admin", icon: "shield-checkmark", label: "관리자", desc: "읽기 계획을 설정하고 전체를 관리합니다" },
 ];
 
@@ -36,6 +36,8 @@ export default function SetupScreen() {
 
   const webTopInset = Platform.OS === "web" ? 67 : 0;
 
+  const needsClassStep = role !== "admin";
+
   const handleAddClass = async () => {
     if (!newClassName.trim()) return;
     await addClass(newClassName.trim());
@@ -48,13 +50,13 @@ export default function SetupScreen() {
       Alert.alert("알림", "이름을 입력해주세요.");
       return;
     }
-    if (!selectedClassId && role === "student") {
+    if (role === "student" && !selectedClassId) {
       Alert.alert("알림", "반을 선택해주세요.");
       return;
     }
     setSaving(true);
     try {
-      await setupUser(name.trim(), role, selectedClassId);
+      await setupUser(name.trim(), role, role === "admin" ? "" : selectedClassId);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       router.replace("/(tabs)");
     } catch (e) {
@@ -64,16 +66,7 @@ export default function SetupScreen() {
     }
   };
 
-  const canProceed = () => {
-    if (step === 0) return !!name.trim();
-    if (step === 1) return true;
-    if (step === 2) return role === "admin" || !!selectedClassId;
-    return true;
-  };
-
-  const showClassManagement = role === "admin" || role === "teacher";
-
-  const steps = [
+  const allSteps: { title: string; subtitle: string; content: React.ReactNode }[] = [
     {
       title: "이름을 알려주세요",
       subtitle: "성경 통독에 사용할 이름을 입력하세요",
@@ -122,12 +115,16 @@ export default function SetupScreen() {
         </View>
       ),
     },
-    {
-      title: showClassManagement ? "반 관리" : "반을 선택하세요",
-      subtitle: showClassManagement ? "반을 추가하고 소속 반을 선택하세요" : "소속 반을 선택하세요",
+  ];
+
+  if (needsClassStep) {
+    const isTeacher = role === "teacher";
+    allSteps.push({
+      title: isTeacher ? "소속 반을 선택하세요" : "반을 선택하세요",
+      subtitle: isTeacher ? "담당하는 반을 선택하세요" : "소속 반을 선택하세요",
       content: (
         <View>
-          {showClassManagement && (
+          {isTeacher && (
             <View style={s.addClassWrap}>
               <TextInput
                 style={[s.input, { flex: 1 }]}
@@ -150,8 +147,8 @@ export default function SetupScreen() {
             <View style={s.emptyWrap}>
               <Ionicons name="people-outline" size={48} color={Colors.light.textSecondary} />
               <Text style={s.emptyText}>
-                {showClassManagement
-                  ? "반을 추가해주세요"
+                {isTeacher
+                  ? "반을 추가하거나 관리자에게 문의하세요"
                   : "아직 등록된 반이 없습니다.\n관리자에게 문의하세요."}
               </Text>
             </View>
@@ -178,10 +175,17 @@ export default function SetupScreen() {
           )}
         </View>
       ),
-    },
-  ];
+    });
+  }
 
-  const currentStep = steps[step];
+  const canProceed = () => {
+    if (step === 0) return !!name.trim();
+    if (step === 1) return true;
+    if (step === 2 && needsClassStep) return !!selectedClassId;
+    return true;
+  };
+
+  const currentStep = allSteps[step];
 
   return (
     <View style={[s.container, { paddingTop: insets.top + webTopInset }]}>
@@ -191,7 +195,7 @@ export default function SetupScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <View style={s.progressWrap}>
-          {steps.map((_, i) => (
+          {allSteps.map((_, i) => (
             <View key={i} style={[s.progressDot, i <= step && s.progressDotActive]} />
           ))}
         </View>
@@ -220,7 +224,7 @@ export default function SetupScreen() {
             style={[s.nextBtn, !canProceed() && { opacity: 0.4 }]}
             onPress={() => {
               if (!canProceed()) return;
-              if (step < steps.length - 1) {
+              if (step < allSteps.length - 1) {
                 setStep(step + 1);
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
               } else {
@@ -233,7 +237,7 @@ export default function SetupScreen() {
               <ActivityIndicator color="#fff" />
             ) : (
               <Text style={s.nextBtnText}>
-                {step === steps.length - 1 ? "시작하기" : "다음"}
+                {step === allSteps.length - 1 ? "시작하기" : "다음"}
               </Text>
             )}
           </Pressable>
