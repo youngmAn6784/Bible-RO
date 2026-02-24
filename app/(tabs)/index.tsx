@@ -160,10 +160,15 @@ function AdminHomeScreen() {
 
 function TeacherHomeScreen() {
   const insets = useSafeAreaInsets();
-  const { user, plans, classes, allUsers, progressLogs } = useApp();
+  const { user, plans, classes, allUsers, progressLogs, getPlansForDate } = useApp();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
 
+  const [selectedDate, setSelectedDate] = useState(new Date());
+  const [weekOffset, setWeekOffset] = useState(0);
+
   const now = new Date();
+  const todayStr = getDateString(now);
+  const selectedStr = getDateString(selectedDate);
   const ym = getYearMonth(now);
   const difficulties: Difficulty[] = ["high", "medium", "low"];
 
@@ -176,6 +181,26 @@ function TeacherHomeScreen() {
   plans.filter((p) => p.yearMonth === ym).forEach((p) => allDates.add(p.date));
   const totalDates = allDates.size;
 
+  const baseDate = new Date(now);
+  baseDate.setDate(baseDate.getDate() + weekOffset * 7);
+  const weekDates = getWeekDates(baseDate);
+  const displayMonth = weekDates[3];
+  const monthLabel = `${displayMonth.getFullYear()}년 ${MONTH_NAMES[displayMonth.getMonth()]}`;
+
+  const datePlans = getPlansForDate(selectedStr);
+  const isToday = selectedStr === todayStr;
+
+  const navigateWeek = (dir: number) => {
+    setWeekOffset((prev) => prev + dir);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  };
+
+  const goToToday = () => {
+    setWeekOffset(0);
+    setSelectedDate(new Date());
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+  };
+
   return (
     <View style={[s.container, { paddingTop: insets.top + webTopInset }]}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.scrollContent}>
@@ -184,7 +209,98 @@ function TeacherHomeScreen() {
             <Text style={s.greeting}>{user?.name}님</Text>
             <Text style={s.subGreeting}>{myClass?.name || "반 미지정"} 담당</Text>
           </View>
+          {!isToday && (
+            <Pressable style={s.todayBtn} onPress={goToToday}>
+              <Ionicons name="today" size={16} color={Colors.light.tint} />
+              <Text style={s.todayBtnText}>오늘</Text>
+            </Pressable>
+          )}
         </View>
+
+        <View style={s.weekNav}>
+          <Pressable style={s.weekArrow} onPress={() => navigateWeek(-1)}>
+            <Ionicons name="chevron-back" size={22} color={Colors.light.text} />
+          </Pressable>
+          <Text style={s.monthLabel}>{monthLabel}</Text>
+          <Pressable style={s.weekArrow} onPress={() => navigateWeek(1)}>
+            <Ionicons name="chevron-forward" size={22} color={Colors.light.text} />
+          </Pressable>
+        </View>
+
+        <View style={s.weekRow}>
+          {weekDates.map((d) => {
+            const ds = getDateString(d);
+            const isSelected = ds === selectedStr;
+            const isDayToday = ds === todayStr;
+            const hasAnyPlan = plans.some((p) => p.date === ds);
+
+            return (
+              <Pressable
+                key={ds}
+                style={[
+                  s.dayCell,
+                  isSelected && s.dayCellSelected,
+                  isDayToday && !isSelected && s.dayCellToday,
+                ]}
+                onPress={() => {
+                  setSelectedDate(new Date(d));
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                }}
+              >
+                <Text style={[s.dayName, isSelected && s.dayNameSelected]}>{DAY_NAMES[d.getDay()]}</Text>
+                <Text style={[s.dayNum, isSelected && s.dayNumSelected]}>{d.getDate()}</Text>
+                {hasAnyPlan && <View style={[s.dayDot, s.dayDotDone]} />}
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <View style={s.dateInfo}>
+          <Text style={s.selectedDateText}>
+            {selectedDate.getMonth() + 1}월 {selectedDate.getDate()}일 ({DAY_NAMES[selectedDate.getDay()]})
+          </Text>
+        </View>
+
+        <View style={s.diffGrid}>
+          {difficulties.map((diff) => {
+            const plan = datePlans[diff];
+            const colors = DIFFICULTY_COLORS[diff];
+
+            return (
+              <View
+                key={diff}
+                style={[
+                  s.diffCard,
+                  { borderLeftColor: colors.accent, borderLeftWidth: 4 },
+                ]}
+              >
+                <View style={s.diffCardHeader}>
+                  <View style={[s.diffBadge, { backgroundColor: colors.bg }]}>
+                    <Text style={[s.diffBadgeText, { color: colors.text }]}>{DIFFICULTY_LABELS[diff]}</Text>
+                  </View>
+                </View>
+
+                {plan ? (
+                  <View style={s.passageRow}>
+                    <Ionicons name="book-outline" size={16} color={Colors.palette.gray400} />
+                    <Text style={s.passageText}>{plan.passage}</Text>
+                  </View>
+                ) : (
+                  <View style={s.noPlanRow}>
+                    <Text style={s.noPlanText}>계획 없음</Text>
+                  </View>
+                )}
+              </View>
+            );
+          })}
+        </View>
+
+        {!datePlans.high && !datePlans.medium && !datePlans.low && (
+          <View style={s.emptyCard}>
+            <Ionicons name="calendar-outline" size={40} color={Colors.light.border} />
+            <Text style={s.emptyTitle}>이 날짜에는 읽기 계획이 없습니다</Text>
+          </View>
+        )}
 
         <View style={ms.statsRow}>
           <View style={ms.statCard}>
