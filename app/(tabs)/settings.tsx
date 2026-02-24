@@ -14,6 +14,7 @@ import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import Colors from "@/constants/colors";
 import { useApp } from "@/contexts/AppContext";
+import { ROLE_LABELS } from "@/lib/bible-data";
 
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
@@ -23,6 +24,9 @@ export default function SettingsScreen() {
   if (!user) return null;
 
   const className = classes.find((c) => c.id === user.classId)?.name || "미지정";
+  const isAdmin = user.role === "admin";
+  const isTeacher = user.role === "teacher";
+  const canManage = isAdmin || isTeacher;
 
   const handleClassChange = (classId: string) => {
     const cl = classes.find((c) => c.id === classId);
@@ -72,21 +76,16 @@ export default function SettingsScreen() {
 
         <View style={s.profileCard}>
           <View style={s.avatarWrap}>
-            <Ionicons name="person" size={28} color={Colors.light.tint} />
+            <Ionicons
+              name={isAdmin ? "shield-checkmark" : isTeacher ? "school" : "person"}
+              size={28}
+              color={Colors.light.tint}
+            />
           </View>
           <View style={s.profileInfo}>
             <Text style={s.profileName}>{user.name}</Text>
             <Text style={s.profileRole}>
-              {user.role === "admin" ? "관리자" : "학생"} | {className}
-            </Text>
-          </View>
-        </View>
-
-        <View style={s.infoCard}>
-          <View style={s.infoRow}>
-            <Ionicons name="information-circle-outline" size={18} color={Colors.light.tint} />
-            <Text style={s.infoText}>
-              난이도는 오늘의 읽기 화면에서 날짜별로 자유롭게 선택할 수 있습니다
+              {ROLE_LABELS[user.role]} | {className}
             </Text>
           </View>
         </View>
@@ -120,32 +119,47 @@ export default function SettingsScreen() {
           </>
         )}
 
-        {user.role === "admin" && (
+        {canManage && (
           <>
-            <Text style={s.sectionLabel}>관리자 메뉴</Text>
+            <Text style={s.sectionLabel}>{isAdmin ? "관리자 메뉴" : "교사 메뉴"}</Text>
             <View style={s.section}>
               <Pressable
                 style={s.menuItem}
                 onPress={() => {
-                  router.push("/admin/plans");
+                  router.push("/teacher/progress");
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 }}
               >
-                <Ionicons name="calendar" size={20} color={Colors.light.tint} />
-                <Text style={s.menuItemText}>읽기 계획 관리</Text>
+                <Ionicons name="bar-chart" size={20} color={Colors.light.success} />
+                <Text style={s.menuItemText}>학생 현황 관리</Text>
                 <Ionicons name="chevron-forward" size={18} color={Colors.light.textSecondary} />
               </Pressable>
-              <Pressable
-                style={s.menuItem}
-                onPress={() => {
-                  router.push("/admin/classes");
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                }}
-              >
-                <Ionicons name="people" size={20} color={Colors.palette.gold} />
-                <Text style={s.menuItemText}>반 관리</Text>
-                <Ionicons name="chevron-forward" size={18} color={Colors.light.textSecondary} />
-              </Pressable>
+              {isAdmin && (
+                <>
+                  <Pressable
+                    style={s.menuItem}
+                    onPress={() => {
+                      router.push("/admin/plans");
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    }}
+                  >
+                    <Ionicons name="calendar" size={20} color={Colors.light.tint} />
+                    <Text style={s.menuItemText}>읽기 계획 관리</Text>
+                    <Ionicons name="chevron-forward" size={18} color={Colors.light.textSecondary} />
+                  </Pressable>
+                  <Pressable
+                    style={s.menuItem}
+                    onPress={() => {
+                      router.push("/admin/classes");
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    }}
+                  >
+                    <Ionicons name="people" size={20} color={Colors.palette.gold} />
+                    <Text style={s.menuItemText}>반 관리</Text>
+                    <Ionicons name="chevron-forward" size={18} color={Colors.light.textSecondary} />
+                  </Pressable>
+                </>
+              )}
             </View>
           </>
         )}
@@ -180,7 +194,7 @@ const s = StyleSheet.create({
     backgroundColor: Colors.light.card,
     borderRadius: 20,
     padding: 20,
-    marginBottom: 16,
+    marginBottom: 20,
     gap: 14,
   },
   avatarWrap: {
@@ -203,24 +217,6 @@ const s = StyleSheet.create({
     fontSize: 14,
     fontFamily: "NotoSansKR_400Regular",
     color: Colors.light.textSecondary,
-  },
-  infoCard: {
-    backgroundColor: Colors.light.tintLight,
-    borderRadius: 14,
-    padding: 14,
-    marginBottom: 20,
-  },
-  infoRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  infoText: {
-    flex: 1,
-    fontSize: 13,
-    fontFamily: "NotoSansKR_400Regular",
-    color: Colors.light.tint,
-    lineHeight: 20,
   },
   sectionLabel: {
     fontSize: 14,
