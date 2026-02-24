@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import {
   View,
   Text,
@@ -7,6 +7,7 @@ import {
   ScrollView,
   Platform,
   Alert,
+  Modal,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -21,48 +22,31 @@ export default function SettingsScreen() {
   const { user, classes, updateUser, logout } = useApp();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
 
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
+  const [pendingClassId, setPendingClassId] = useState<string | null>(null);
+
   if (!user) return null;
 
   const className = classes.find((c) => c.id === user.classId)?.name || "미지정";
   const isAdmin = user.role === "admin";
   const isTeacher = user.role === "teacher";
   const canManage = isAdmin || isTeacher;
+  const pendingClass = pendingClassId ? classes.find((c) => c.id === pendingClassId) : null;
 
   const handleClassChange = (classId: string) => {
-    const cl = classes.find((c) => c.id === classId);
-    if (!cl) return;
-    Alert.alert(
-      "반 변경",
-      `'${cl.name}'(으)로 변경하시겠습니까?`,
-      [
-        { text: "취소", style: "cancel" },
-        {
-          text: "변경",
-          onPress: async () => {
-            await updateUser({ classId });
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-          },
-        },
-      ],
-    );
+    setPendingClassId(classId);
   };
 
-  const handleLogout = () => {
-    Alert.alert(
-      "로그아웃",
-      "모든 데이터가 초기화됩니다. 계속하시겠습니까?",
-      [
-        { text: "취소", style: "cancel" },
-        {
-          text: "로그아웃",
-          style: "destructive",
-          onPress: async () => {
-            await logout();
-            router.replace("/setup");
-          },
-        },
-      ],
-    );
+  const confirmClassChange = async () => {
+    if (!pendingClassId) return;
+    await updateUser({ classId: pendingClassId });
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setPendingClassId(null);
+  };
+
+  const handleLogout = async () => {
+    await logout();
+    router.replace("/setup");
   };
 
   return (
@@ -164,11 +148,47 @@ export default function SettingsScreen() {
           </>
         )}
 
-        <Pressable style={s.logoutBtn} onPress={handleLogout}>
+        <Pressable style={s.logoutBtn} onPress={() => setShowLogoutModal(true)}>
           <Ionicons name="log-out-outline" size={20} color={Colors.light.danger} />
           <Text style={s.logoutText}>로그아웃</Text>
         </Pressable>
       </ScrollView>
+
+      <Modal visible={showLogoutModal} transparent animationType="fade">
+        <View style={s.modalOverlay}>
+          <View style={s.modalCard}>
+            <Ionicons name="log-out-outline" size={32} color={Colors.light.danger} />
+            <Text style={s.modalTitle}>로그아웃</Text>
+            <Text style={s.modalDesc}>모든 데이터가 초기화됩니다.{"\n"}계속하시겠습니까?</Text>
+            <View style={s.modalBtnRow}>
+              <Pressable style={s.modalCancelBtn} onPress={() => setShowLogoutModal(false)}>
+                <Text style={s.modalCancelText}>취소</Text>
+              </Pressable>
+              <Pressable style={s.modalConfirmBtn} onPress={handleLogout}>
+                <Text style={s.modalConfirmText}>로그아웃</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal visible={!!pendingClassId} transparent animationType="fade">
+        <View style={s.modalOverlay}>
+          <View style={s.modalCard}>
+            <Ionicons name="people" size={32} color={Colors.light.tint} />
+            <Text style={s.modalTitle}>반 변경</Text>
+            <Text style={s.modalDesc}>'{pendingClass?.name}'(으)로 변경하시겠습니까?</Text>
+            <View style={s.modalBtnRow}>
+              <Pressable style={s.modalCancelBtn} onPress={() => setPendingClassId(null)}>
+                <Text style={s.modalCancelText}>취소</Text>
+              </Pressable>
+              <Pressable style={[s.modalConfirmBtn, { backgroundColor: Colors.light.tint }]} onPress={confirmClassChange}>
+                <Text style={s.modalConfirmText}>변경</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -274,5 +294,64 @@ const s = StyleSheet.create({
     fontSize: 15,
     fontFamily: "NotoSansKR_500Medium",
     color: Colors.light.danger,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.4)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 32,
+  },
+  modalCard: {
+    backgroundColor: Colors.light.card,
+    borderRadius: 24,
+    padding: 28,
+    alignItems: "center",
+    width: "100%",
+    maxWidth: 320,
+    gap: 8,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontFamily: "NotoSansKR_700Bold",
+    color: Colors.light.text,
+    marginTop: 4,
+  },
+  modalDesc: {
+    fontSize: 14,
+    fontFamily: "NotoSansKR_400Regular",
+    color: Colors.light.textSecondary,
+    textAlign: "center",
+    lineHeight: 22,
+  },
+  modalBtnRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 12,
+    width: "100%",
+  },
+  modalCancelBtn: {
+    flex: 1,
+    paddingVertical: 14,
+    borderRadius: 14,
+    backgroundColor: Colors.palette.gray100,
+    alignItems: "center",
+  },
+  modalCancelText: {
+    fontSize: 15,
+    fontFamily: "NotoSansKR_600SemiBold",
+    color: Colors.light.textSecondary,
+  },
+  modalConfirmBtn: {
+    flex: 1,
+    paddingVertical: 14,
+    borderRadius: 14,
+    backgroundColor: Colors.light.danger,
+    alignItems: "center",
+  },
+  modalConfirmText: {
+    fontSize: 15,
+    fontFamily: "NotoSansKR_600SemiBold",
+    color: "#fff",
   },
 });
