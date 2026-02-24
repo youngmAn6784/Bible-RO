@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "Bible Reader",
-    "slug": "bible-reader",
+    "name": "Bible-Ro",
+    "slug": "biblero",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "myapp",
+    "scheme": "biblero",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "splash": {
@@ -15,10 +15,10 @@
     },
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.myapp"
+      "bundleIdentifier": "com.biblero.app"
     },
     "android": {
-      "package": "com.myapp",
+      "package": "com.biblero.app",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
