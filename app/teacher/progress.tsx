@@ -146,6 +146,11 @@ export default function TeacherProgressScreen() {
                   <Ionicons name="person" size={18} color={Colors.light.tint} />
                 </View>
                 <Text style={s.studentName}>{student.name}</Text>
+                {student.personalId ? (
+                  <View style={s.studentIdBadge}>
+                    <Text style={s.studentIdText}>#{student.personalId}</Text>
+                  </View>
+                ) : null}
               </View>
               <View style={s.studentDiffGrid}>
                 {difficulties.map((d) => {
@@ -337,6 +342,19 @@ const s = StyleSheet.create({
     fontSize: 15,
     fontFamily: "NotoSansKR_600SemiBold",
     color: Colors.light.text,
+  },
+  studentIdBadge: {
+    backgroundColor: Colors.light.tintLight,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 6,
+    marginLeft: 4,
+  },
+  studentIdText: {
+    fontSize: 11,
+    fontFamily: "NotoSansKR_500Medium",
+    color: Colors.light.tint,
+    letterSpacing: 0.5,
   },
   studentDiffGrid: {
     gap: 8,

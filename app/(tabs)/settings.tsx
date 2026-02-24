@@ -70,7 +70,14 @@ export default function SettingsScreen() {
             />
           </View>
           <View style={s.profileInfo}>
-            <Text style={s.profileName}>{user.name}</Text>
+            <View style={s.nameRow}>
+              <Text style={s.profileName}>{user.name}</Text>
+              {user.personalId ? (
+                <View style={s.idBadge}>
+                  <Text style={s.idBadgeText}>#{user.personalId}</Text>
+                </View>
+              ) : null}
+            </View>
             <Text style={s.profileRole}>{profileSubtext}</Text>
           </View>
         </View>
@@ -227,7 +234,25 @@ const s = StyleSheet.create({
     justifyContent: "center",
   },
   profileInfo: {
+    flex: 1,
     gap: 2,
+  },
+  nameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  idBadge: {
+    backgroundColor: Colors.light.tintLight,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 8,
+  },
+  idBadgeText: {
+    fontSize: 12,
+    fontFamily: "NotoSansKR_600SemiBold",
+    color: Colors.light.tint,
+    letterSpacing: 1,
   },
   profileName: {
     fontSize: 18,
