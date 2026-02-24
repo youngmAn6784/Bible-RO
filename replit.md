@@ -41,12 +41,25 @@ Preferred communication style: Simple, everyday language.
 - **ProgressLog**: Tracks completion of reading assignments per date and difficulty
 - **Difficulty Levels**: Three tiers (상/중/하) with color coding — all shown simultaneously per date
 
-### Key Screens
-- **Today (index)**: Date-first navigation with week selector. Shows all 3 difficulty levels at once for the selected date. Supports past/future date completion.
-- **Dashboard**: Monthly progress overview showing "완료/전체" (dates completed out of total dates with plans). No difficulty tab selector — completion is date-based (any 1 of 상/중/하 completed counts the date). "난이도별 달성 현황" shows the ratio breakdown of which difficulty was chosen for completed dates. Calendar dots are color-coded by the difficulty used.
-- **Settings**: Profile, class selection, role-specific admin/teacher menus
+### Key Screens (Role-Specific)
+- **Home (index)**: Role-specific home screen
+  - **Admin**: Management overview with stats (반 수, 학생 수, 교사 수), monthly plan summary, quick menu links to 읽기 계획 관리/반 관리/학생 현황 관리
+  - **Teacher**: Class overview showing assigned class students' progress preview and link to detailed student progress
+  - **Student**: Date-first navigation with week selector. Shows all 3 difficulty levels at once for the selected date. Supports past/future date completion.
+- **Dashboard**: Role-specific monthly dashboard
+  - **Admin/Teacher**: Shows overall/class statistics (학생 수, 이달 계획일, 반 수), 난이도별 계획 현황, 반별 학생 현황, link to detailed progress
+  - **Student**: Personal progress with "완료/전체", "난이도별 달성 현황" ratio breakdown, reading calendar with color-coded dots
+- **Settings**: Profile display, role-specific menus
+  - **Admin**: No class selection. Shows 관리자 메뉴 (학생 현황 관리, 읽기 계획 관리, 반 관리)
+  - **Teacher**: Class selection + 교사 메뉴 (학생 현황 관리)
+  - **Student**: Class selection only
 - **Teacher Progress (/teacher/progress)**: Student progress monitoring by class (accessible to teachers and admins)
 - **Admin Plans/Classes (/admin/*)**: Reading plan and class management (admin only)
+
+### Setup Flow (Role-Specific)
+- **Admin**: 2-step setup (name → role). No class selection needed.
+- **Teacher**: 3-step setup (name → role → class selection with add-class capability)
+- **Student**: 3-step setup (name → role → class selection)
 
 ### Build & Deployment
 - **Development**: Two processes — `expo:dev` for the Expo dev server and `server:dev` for the Express backend
