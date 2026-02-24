@@ -23,15 +23,31 @@ Preferred communication style: Simple, everyday language.
 
 ### Backend (Express)
 - **Server**: Express 5 running on Node.js with TypeScript (compiled via tsx in dev, esbuild for production)
-- **API Pattern**: Routes registered in `server/routes.ts`, prefixed with `/api`. Currently minimal — the server mostly serves as infrastructure for future API endpoints.
+- **API Pattern**: Routes registered in `server/routes.ts`, prefixed with `/api`. Full REST API for auth, users, classes, plans, and progress tracking.
 - **CORS**: Dynamic CORS configuration supporting Replit dev/deployment domains and localhost for Expo web development
-- **Storage Layer**: `server/storage.ts` defines an `IStorage` interface with an in-memory implementation (`MemStorage`). This is a placeholder ready to be swapped for database-backed storage.
+- **Database**: Drizzle ORM with PostgreSQL via `@neondatabase/serverless`. Database connection in `server/db.ts`.
 - **Static Serving**: In production, serves pre-built Expo web bundles from a `dist/` directory
 
 ### Data Storage
-- **Client-side**: AsyncStorage (`@react-native-async-storage/async-storage`) is the primary data store. All reading plans, progress logs, user profiles, and class data are stored locally on-device via `lib/storage.ts`.
-- **Server-side (planned)**: Drizzle ORM with PostgreSQL is configured (`drizzle.config.ts`, `shared/schema.ts`) but not yet actively used for app data. The schema currently only has a basic `users` table. The `DATABASE_URL` environment variable is required for Drizzle.
-- **Shared Schema**: `shared/schema.ts` uses drizzle-orm with drizzle-zod for schema validation, shared between server and client via path alias `@shared/*`
+- **Server-side (primary)**: All data (users, classes, reading plans, progress logs) is stored server-side in PostgreSQL via Drizzle ORM. The frontend communicates with the server through `lib/api.ts`.
+- **Client-side (local cache)**: AsyncStorage stores the current user profile locally for auto-login and biometric preference. All other data is fetched from the server.
+- **Shared Schema**: `shared/schema.ts` uses drizzle-orm with drizzle-zod for schema validation. Tables: `users`, `classes`, `reading_plans`, `progress_logs`.
+
+### API Endpoints
+- `POST /api/auth/register` — Register new user (personalId, name, role, classId)
+- `POST /api/auth/login` — Login with personalId + name
+- `GET /api/users` — List all users
+- `PUT /api/users/:id` — Update user profile
+- `GET /api/classes` — List classes
+- `POST /api/classes` — Create class
+- `DELETE /api/classes/:id` — Delete class
+- `GET /api/plans` — List reading plans
+- `POST /api/plans` — Create reading plan
+- `PUT /api/plans/bulk` — Bulk replace all plans
+- `DELETE /api/plans/:id` — Delete plan
+- `GET /api/progress/:userId` — Get user's progress logs
+- `POST /api/progress` — Save/update progress (userId, date, difficulty, completed)
+- `GET /api/progress/all` — Get all progress logs
 
 ### Key Data Models (Client-side in `lib/bible-data.ts`)
 - **UserProfile**: Name, personalId (unique 3-6 char alphanumeric code for duplicate/同名 prevention), role (admin/teacher/student), class assignment
@@ -72,3 +88,7 @@ Preferred communication style: Simple, everyday language.
 - **Expo Services**: Standard Expo build and development toolchain
 - **AsyncStorage**: Primary client-side persistence (no external service, on-device storage)
 - **No external APIs currently integrated** — the app is self-contained with local data storage. The Express server and PostgreSQL setup are scaffolded for future server-side features.
+
+## Recent Changes
+
+- **2026-02-24**: Migrated all data storage from client-side AsyncStorage to server-side PostgreSQL. Added full REST API for auth, users, classes, plans, and progress. Updated AppContext to use `lib/api.ts` for all CRUD operations. Added login/register choice screen with separate flows for new and existing users. Logout only clears local cache; server retains all data for future logins.
