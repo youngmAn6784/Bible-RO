@@ -33,12 +33,17 @@ function StudentDashboard() {
   const ym = getYearMonth(now);
 
   const monthPlans = plans.filter((p) => p.yearMonth === ym);
-  const totalPlans = monthPlans.length;
-  const completedPlans = monthPlans.filter((p) => {
+  const daysInMonthTotal = new Date(year, now.getMonth() + 1, 0).getDate();
+
+  const completedDates = new Set<string>();
+  monthPlans.forEach((p) => {
     const key = progressKey(p.date, p.difficulty);
-    return progressLogs[key]?.completed;
-  }).length;
-  const overallPercent = totalPlans > 0 ? Math.round((completedPlans / totalPlans) * 100) : 0;
+    if (progressLogs[key]?.completed) {
+      completedDates.add(p.date);
+    }
+  });
+  const completedCount = completedDates.size;
+  const overallPercent = daysInMonthTotal > 0 ? Math.round((completedCount / daysInMonthTotal) * 100) : 0;
 
   const difficulties: Difficulty[] = ["high", "medium", "low"];
   const diffStats = difficulties.map((d) => getMonthlyProgress(d));
@@ -94,7 +99,7 @@ function StudentDashboard() {
         <div style={{ display: "flex", alignItems: "baseline", gap: 6, marginBottom: 6 }}>
           <span style={{ fontSize: 32, fontWeight: 800, color: Colors.light.tint }}>{overallPercent}%</span>
           <span style={{ fontSize: 13, color: Colors.light.textSecondary }}>
-            {completedPlans}완료 / {totalPlans}전체
+            {completedCount}완료 / {daysInMonthTotal}전체
           </span>
         </div>
         <AnimatedBar percent={overallPercent} color={Colors.light.tint} delay={100} />
