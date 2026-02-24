@@ -20,7 +20,7 @@ interface AppContextValue {
   progressLogs: Record<string, ProgressLog>;
   allUsers: UserProfile[];
   isLoading: boolean;
-  setupUser: (name: string, role: UserRole, classId: string) => Promise<void>;
+  setupUser: (name: string, role: UserRole, classId: string, personalId: string) => Promise<void>;
   updateUser: (updates: Partial<UserProfile>) => Promise<void>;
   addClass: (name: string) => Promise<void>;
   deleteClass: (id: string) => Promise<void>;
@@ -71,9 +71,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     loadData();
   }, [loadData]);
 
-  const setupUser = useCallback(async (name: string, role: UserRole, classId: string) => {
+  const setupUser = useCallback(async (name: string, role: UserRole, classId: string, personalId: string) => {
     const profile: UserProfile = {
       id: Crypto.randomUUID(),
+      personalId,
       name,
       role,
       classId,

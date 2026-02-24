@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
@@ -16,7 +16,7 @@ import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import Colors from "@/constants/colors";
 import { useApp } from "@/contexts/AppContext";
-import { type UserRole } from "@/lib/bible-data";
+import { type UserRole, generatePersonalId } from "@/lib/bible-data";
 
 const ROLES: { key: UserRole; icon: keyof typeof Ionicons.glyphMap; label: string; desc: string }[] = [
   { key: "student", icon: "person", label: "학생", desc: "매일 할당된 범위를 읽고 체크합니다" },
@@ -26,17 +26,50 @@ const ROLES: { key: UserRole; icon: keyof typeof Ionicons.glyphMap; label: strin
 
 export default function SetupScreen() {
   const insets = useSafeAreaInsets();
-  const { setupUser, classes, addClass } = useApp();
+  const { setupUser, classes, addClass, allUsers } = useApp();
   const [step, setStep] = useState(0);
   const [name, setName] = useState("");
+  const [personalId, setPersonalId] = useState("");
+  const [idError, setIdError] = useState("");
   const [role, setRole] = useState<UserRole>("student");
   const [selectedClassId, setSelectedClassId] = useState("");
   const [newClassName, setNewClassName] = useState("");
   const [saving, setSaving] = useState(false);
 
   const webTopInset = Platform.OS === "web" ? 67 : 0;
-
   const needsClassStep = role !== "admin";
+
+  useEffect(() => {
+    if (!personalId) {
+      let newId = generatePersonalId();
+      while (allUsers.some((u) => u.personalId === newId)) {
+        newId = generatePersonalId();
+      }
+      setPersonalId(newId);
+    }
+  }, []);
+
+  const handleIdChange = (text: string) => {
+    const upper = text.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+    setPersonalId(upper);
+    if (upper.length < 3) {
+      setIdError("3자 이상 입력해주세요");
+    } else if (allUsers.some((u) => u.personalId === upper)) {
+      setIdError("이미 사용 중인 ID입니다");
+    } else {
+      setIdError("");
+    }
+  };
+
+  const regenerateId = () => {
+    let newId = generatePersonalId();
+    while (allUsers.some((u) => u.personalId === newId)) {
+      newId = generatePersonalId();
+    }
+    setPersonalId(newId);
+    setIdError("");
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  };
 
   const handleAddClass = async () => {
     if (!newClassName.trim()) return;
@@ -50,13 +83,21 @@ export default function SetupScreen() {
       Alert.alert("알림", "이름을 입력해주세요.");
       return;
     }
+    if (!personalId || personalId.length < 3) {
+      Alert.alert("알림", "개인 ID를 3자 이상 입력해주세요.");
+      return;
+    }
+    if (allUsers.some((u) => u.personalId === personalId)) {
+      Alert.alert("알림", "이미 사용 중인 ID입니다. 다른 ID를 입력해주세요.");
+      return;
+    }
     if (role === "student" && !selectedClassId) {
       Alert.alert("알림", "반을 선택해주세요.");
       return;
     }
     setSaving(true);
     try {
-      await setupUser(name.trim(), role, role === "admin" ? "" : selectedClassId);
+      await setupUser(name.trim(), role, role === "admin" ? "" : selectedClassId, personalId);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       router.replace("/(tabs)");
     } catch (e) {
@@ -66,12 +107,15 @@ export default function SetupScreen() {
     }
   };
 
+  const isIdValid = personalId.length >= 3 && !allUsers.some((u) => u.personalId === personalId);
+
   const allSteps: { title: string; subtitle: string; content: React.ReactNode }[] = [
     {
-      title: "이름을 알려주세요",
-      subtitle: "성경 통독에 사용할 이름을 입력하세요",
+      title: "이름과 ID를 설정하세요",
+      subtitle: "이름과 고유 ID로 본인을 식별합니다",
       content: (
         <View style={s.inputWrap}>
+          <Text style={s.fieldLabel}>이름</Text>
           <TextInput
             style={s.input}
             placeholder="이름 입력"
@@ -80,6 +124,38 @@ export default function SetupScreen() {
             onChangeText={setName}
             autoFocus
           />
+
+          <Text style={[s.fieldLabel, { marginTop: 20 }]}>개인 ID</Text>
+          <View style={s.idRow}>
+            <TextInput
+              style={[
+                s.input,
+                s.idInput,
+                idError ? s.inputError : isIdValid ? s.inputValid : null,
+              ]}
+              placeholder="영문+숫자 3~6자"
+              placeholderTextColor={Colors.light.textSecondary}
+              value={personalId}
+              onChangeText={handleIdChange}
+              autoCapitalize="characters"
+              maxLength={6}
+            />
+            <Pressable style={s.refreshBtn} onPress={regenerateId}>
+              <Ionicons name="refresh" size={22} color={Colors.light.tint} />
+            </Pressable>
+          </View>
+          {idError ? (
+            <View style={s.idFeedbackRow}>
+              <Ionicons name="alert-circle" size={14} color={Colors.light.danger} />
+              <Text style={s.idErrorText}>{idError}</Text>
+            </View>
+          ) : isIdValid ? (
+            <View style={s.idFeedbackRow}>
+              <Ionicons name="checkmark-circle" size={14} color={Colors.light.success} />
+              <Text style={s.idValidText}>사용 가능한 ID입니다</Text>
+            </View>
+          ) : null}
+          <Text style={s.idHint}>동명이인 구별을 위한 고유 코드입니다. 자동 생성되며 직접 변경할 수도 있습니다.</Text>
         </View>
       ),
     },
@@ -179,7 +255,7 @@ export default function SetupScreen() {
   }
 
   const canProceed = () => {
-    if (step === 0) return !!name.trim();
+    if (step === 0) return !!name.trim() && isIdValid;
     if (step === 1) return true;
     if (step === 2 && needsClassStep) return !!selectedClassId;
     return true;
@@ -290,6 +366,13 @@ const s = StyleSheet.create({
   inputWrap: {
     marginTop: 8,
   },
+  fieldLabel: {
+    fontSize: 14,
+    fontFamily: "NotoSansKR_600SemiBold",
+    color: Colors.light.text,
+    marginBottom: 8,
+    marginLeft: 2,
+  },
   input: {
     backgroundColor: Colors.light.card,
     borderRadius: 14,
@@ -299,6 +382,58 @@ const s = StyleSheet.create({
     color: Colors.light.text,
     borderWidth: 1,
     borderColor: Colors.light.border,
+  },
+  inputError: {
+    borderColor: Colors.light.danger,
+  },
+  inputValid: {
+    borderColor: Colors.light.success,
+  },
+  idRow: {
+    flexDirection: "row",
+    gap: 10,
+    alignItems: "center",
+  },
+  idInput: {
+    flex: 1,
+    letterSpacing: 4,
+    fontSize: 20,
+    fontFamily: "NotoSansKR_700Bold",
+    textAlign: "center",
+  },
+  refreshBtn: {
+    width: 52,
+    height: 52,
+    borderRadius: 14,
+    backgroundColor: Colors.light.tintLight,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+  },
+  idFeedbackRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    marginTop: 8,
+    marginLeft: 2,
+  },
+  idErrorText: {
+    fontSize: 13,
+    fontFamily: "NotoSansKR_400Regular",
+    color: Colors.light.danger,
+  },
+  idValidText: {
+    fontSize: 13,
+    fontFamily: "NotoSansKR_400Regular",
+    color: Colors.light.success,
+  },
+  idHint: {
+    fontSize: 12,
+    fontFamily: "NotoSansKR_400Regular",
+    color: Colors.light.textSecondary,
+    marginTop: 10,
+    lineHeight: 18,
   },
   roleWrap: {
     gap: 12,
