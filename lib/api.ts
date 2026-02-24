@@ -4,12 +4,13 @@ import { progressKey } from "./bible-data";
 
 function getBaseUrl(): string {
   if (Platform.OS === "web") {
-    const domain = process.env.EXPO_PUBLIC_DOMAIN;
-    if (domain) return `https://${domain}`;
     return "http://localhost:5000";
   }
   const domain = process.env.EXPO_PUBLIC_DOMAIN;
-  if (domain) return `https://${domain}`;
+  if (domain) {
+    const cleanDomain = domain.replace(/:5000$/, "");
+    return `https://${cleanDomain}`;
+  }
   return "http://localhost:5000";
 }
 
