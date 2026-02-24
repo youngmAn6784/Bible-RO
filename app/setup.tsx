@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import {
   View,
   Text,
@@ -16,7 +16,7 @@ import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import Colors from "@/constants/colors";
 import { useApp } from "@/contexts/AppContext";
-import { type UserRole, generatePersonalId } from "@/lib/bible-data";
+import { type UserRole } from "@/lib/bible-data";
 
 const ROLES: { key: UserRole; icon: keyof typeof Ionicons.glyphMap; label: string; desc: string }[] = [
   { key: "student", icon: "person", label: "학생", desc: "매일 할당된 범위를 읽고 체크합니다" },
@@ -39,36 +39,18 @@ export default function SetupScreen() {
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const needsClassStep = role !== "admin";
 
-  useEffect(() => {
-    if (!personalId) {
-      let newId = generatePersonalId();
-      while (allUsers.some((u) => u.personalId === newId)) {
-        newId = generatePersonalId();
-      }
-      setPersonalId(newId);
-    }
-  }, []);
-
   const handleIdChange = (text: string) => {
     const upper = text.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
     setPersonalId(upper);
-    if (upper.length < 3) {
+    if (!upper) {
+      setIdError("");
+    } else if (upper.length < 3) {
       setIdError("3자 이상 입력해주세요");
     } else if (allUsers.some((u) => u.personalId === upper)) {
       setIdError("이미 사용 중인 ID입니다");
     } else {
       setIdError("");
     }
-  };
-
-  const regenerateId = () => {
-    let newId = generatePersonalId();
-    while (allUsers.some((u) => u.personalId === newId)) {
-      newId = generatePersonalId();
-    }
-    setPersonalId(newId);
-    setIdError("");
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   };
 
   const handleAddClass = async () => {
@@ -126,24 +108,19 @@ export default function SetupScreen() {
           />
 
           <Text style={[s.fieldLabel, { marginTop: 20 }]}>개인 ID</Text>
-          <View style={s.idRow}>
-            <TextInput
-              style={[
-                s.input,
-                s.idInput,
-                idError ? s.inputError : isIdValid ? s.inputValid : null,
-              ]}
-              placeholder="영문+숫자 3~6자"
-              placeholderTextColor={Colors.light.textSecondary}
-              value={personalId}
-              onChangeText={handleIdChange}
-              autoCapitalize="characters"
-              maxLength={6}
-            />
-            <Pressable style={s.refreshBtn} onPress={regenerateId}>
-              <Ionicons name="refresh" size={22} color={Colors.light.tint} />
-            </Pressable>
-          </View>
+          <TextInput
+            style={[
+              s.input,
+              s.idInput,
+              idError ? s.inputError : isIdValid ? s.inputValid : null,
+            ]}
+            placeholder="영문 대문자, 숫자 조합"
+            placeholderTextColor={Colors.light.textSecondary}
+            value={personalId}
+            onChangeText={handleIdChange}
+            autoCapitalize="characters"
+            maxLength={6}
+          />
           {idError ? (
             <View style={s.idFeedbackRow}>
               <Ionicons name="alert-circle" size={14} color={Colors.light.danger} />
@@ -155,7 +132,7 @@ export default function SetupScreen() {
               <Text style={s.idValidText}>사용 가능한 ID입니다</Text>
             </View>
           ) : null}
-          <Text style={s.idHint}>동명이인 구별을 위한 고유 코드입니다. 자동 생성되며 직접 변경할 수도 있습니다.</Text>
+          <Text style={s.idHint}>동명이인 구별을 위한 고유 코드입니다. 본인만의 ID를 직접 만들어주세요. (3~6자)</Text>
         </View>
       ),
     },
@@ -389,27 +366,11 @@ const s = StyleSheet.create({
   inputValid: {
     borderColor: Colors.light.success,
   },
-  idRow: {
-    flexDirection: "row",
-    gap: 10,
-    alignItems: "center",
-  },
   idInput: {
-    flex: 1,
     letterSpacing: 4,
     fontSize: 20,
     fontFamily: "NotoSansKR_700Bold",
     textAlign: "center",
-  },
-  refreshBtn: {
-    width: 52,
-    height: 52,
-    borderRadius: 14,
-    backgroundColor: Colors.light.tintLight,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: Colors.light.border,
   },
   idFeedbackRow: {
     flexDirection: "row",
