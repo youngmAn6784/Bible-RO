@@ -170,56 +170,66 @@ export default function TodayScreen() {
         </View>
 
         <View style={s.diffGrid}>
-          {difficulties.map((diff) => {
-            const plan = datePlans[diff];
-            const key = progressKey(selectedStr, diff);
-            const done = progressLogs[key]?.completed || false;
-            const colors = DIFFICULTY_COLORS[diff];
+          {(() => {
+            const selectedDiff = difficulties.find((d) => {
+              const k = progressKey(selectedStr, d);
+              return progressLogs[k]?.completed;
+            });
 
-            return (
-              <View key={diff} style={[s.diffCard, { borderLeftColor: colors.accent, borderLeftWidth: 4 }]}>
-                <View style={s.diffCardHeader}>
-                  <View style={[s.diffBadge, { backgroundColor: colors.bg }]}>
-                    <Text style={[s.diffBadgeText, { color: colors.text }]}>{DIFFICULTY_LABELS[diff]}</Text>
-                  </View>
-                  {plan && (
-                    <Pressable
-                      style={[
-                        s.checkBtn,
-                        done && { backgroundColor: colors.bg },
-                      ]}
-                      onPress={() => handleToggle(diff)}
-                      testID={`toggle-${diff}`}
-                    >
+            return difficulties.map((diff) => {
+              const plan = datePlans[diff];
+              const key = progressKey(selectedStr, diff);
+              const done = progressLogs[key]?.completed || false;
+              const colors = DIFFICULTY_COLORS[diff];
+              const otherSelected = !!selectedDiff && selectedDiff !== diff;
+
+              return (
+                <Pressable
+                  key={diff}
+                  style={[
+                    s.diffCard,
+                    { borderLeftColor: colors.accent, borderLeftWidth: 4 },
+                    done && { backgroundColor: colors.bg, borderColor: colors.accent, borderWidth: 1.5 },
+                    otherSelected && !done && { opacity: 0.5 },
+                  ]}
+                  onPress={() => plan && handleToggle(diff)}
+                  disabled={!plan}
+                  testID={`toggle-${diff}`}
+                >
+                  <View style={s.diffCardHeader}>
+                    <View style={[s.diffBadge, { backgroundColor: done ? colors.accent : colors.bg }]}>
+                      <Text style={[s.diffBadgeText, { color: done ? "#fff" : colors.text }]}>{DIFFICULTY_LABELS[diff]}</Text>
+                    </View>
+                    {plan && (
                       <Ionicons
-                        name={done ? "checkmark-circle" : "ellipse-outline"}
+                        name={done ? "checkmark-circle" : "radio-button-off"}
                         size={28}
                         color={done ? colors.text : Colors.light.border}
                       />
-                    </Pressable>
+                    )}
+                  </View>
+
+                  {plan ? (
+                    <View style={s.passageRow}>
+                      <Ionicons name="book-outline" size={16} color={done ? colors.text : Colors.palette.gray400} />
+                      <Text style={[s.passageText, done && { color: colors.text, fontFamily: "NotoSansKR_600SemiBold" }]}>{plan.passage}</Text>
+                    </View>
+                  ) : (
+                    <View style={s.noPlanRow}>
+                      <Text style={s.noPlanText}>계획 없음</Text>
+                    </View>
                   )}
-                </View>
 
-                {plan ? (
-                  <View style={s.passageRow}>
-                    <Ionicons name="book-outline" size={16} color={colors.text} />
-                    <Text style={s.passageText}>{plan.passage}</Text>
-                  </View>
-                ) : (
-                  <View style={s.noPlanRow}>
-                    <Text style={s.noPlanText}>계획 없음</Text>
-                  </View>
-                )}
-
-                {done && (
-                  <View style={[s.completedTag, { backgroundColor: colors.bg }]}>
-                    <Ionicons name="checkmark" size={12} color={colors.text} />
-                    <Text style={[s.completedTagText, { color: colors.text }]}>완료</Text>
-                  </View>
-                )}
-              </View>
-            );
-          })}
+                  {done && (
+                    <View style={[s.completedTag, { backgroundColor: colors.accent }]}>
+                      <Ionicons name="checkmark" size={12} color="#fff" />
+                      <Text style={[s.completedTagText, { color: "#fff" }]}>선택됨</Text>
+                    </View>
+                  )}
+                </Pressable>
+              );
+            });
+          })()}
         </View>
 
         {!datePlans.high && !datePlans.medium && !datePlans.low && (
@@ -424,10 +434,6 @@ const s = StyleSheet.create({
   diffBadgeText: {
     fontSize: 14,
     fontFamily: "NotoSansKR_700Bold",
-  },
-  checkBtn: {
-    borderRadius: 20,
-    padding: 4,
   },
   passageRow: {
     flexDirection: "row",

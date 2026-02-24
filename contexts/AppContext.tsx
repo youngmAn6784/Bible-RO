@@ -127,12 +127,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const toggleProgress = useCallback(async (date: string, difficulty: Difficulty) => {
     const key = progressKey(date, difficulty);
     const current = progressLogs[key];
-    const completed = !(current?.completed);
-    await store.saveProgressLog(date, difficulty, completed);
-    setProgressLogs((prev) => ({
-      ...prev,
-      [key]: { date, difficulty, completed },
-    }));
+    const willComplete = !(current?.completed);
+
+    const otherDiffs: Difficulty[] = (["high", "medium", "low"] as Difficulty[]).filter((d) => d !== difficulty);
+    const updates: Record<string, ProgressLog> = {};
+
+    if (willComplete) {
+      for (const od of otherDiffs) {
+        const ok = progressKey(date, od);
+        if (progressLogs[ok]?.completed) {
+          await store.saveProgressLog(date, od, false);
+          updates[ok] = { date, difficulty: od, completed: false };
+        }
+      }
+    }
+
+    await store.saveProgressLog(date, difficulty, willComplete);
+    updates[key] = { date, difficulty, completed: willComplete };
+
+    setProgressLogs((prev) => ({ ...prev, ...updates }));
   }, [progressLogs]);
 
   const getPlanForDate = useCallback((date: string, difficulty: Difficulty): ReadingPlan | null => {
