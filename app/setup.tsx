@@ -16,13 +16,20 @@ import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import Colors from "@/constants/colors";
 import { useApp } from "@/contexts/AppContext";
+import { type UserRole } from "@/lib/bible-data";
+
+const ROLES: { key: UserRole; icon: keyof typeof Ionicons.glyphMap; label: string; desc: string }[] = [
+  { key: "student", icon: "person", label: "학생", desc: "매일 할당된 범위를 읽고 체크합니다" },
+  { key: "teacher", icon: "school", label: "교사", desc: "반을 관리하고 학생 현황을 확인합니다" },
+  { key: "admin", icon: "shield-checkmark", label: "관리자", desc: "읽기 계획을 설정하고 전체를 관리합니다" },
+];
 
 export default function SetupScreen() {
   const insets = useSafeAreaInsets();
   const { setupUser, classes, addClass } = useApp();
   const [step, setStep] = useState(0);
   const [name, setName] = useState("");
-  const [role, setRole] = useState<"student" | "admin">("student");
+  const [role, setRole] = useState<UserRole>("student");
   const [selectedClassId, setSelectedClassId] = useState("");
   const [newClassName, setNewClassName] = useState("");
   const [saving, setSaving] = useState(false);
@@ -64,6 +71,8 @@ export default function SetupScreen() {
     return true;
   };
 
+  const showClassManagement = role === "admin" || role === "teacher";
+
   const steps = [
     {
       title: "이름을 알려주세요",
@@ -83,48 +92,42 @@ export default function SetupScreen() {
     },
     {
       title: "역할을 선택하세요",
-      subtitle: "관리자는 읽기 계획을 설정할 수 있습니다",
+      subtitle: "역할에 따라 사용할 수 있는 기능이 다릅니다",
       content: (
         <View style={s.roleWrap}>
-          <Pressable
-            style={[s.roleCard, role === "student" && s.roleCardActive]}
-            onPress={() => {
-              setRole("student");
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            }}
-          >
-            <Ionicons
-              name="person"
-              size={32}
-              color={role === "student" ? Colors.light.tint : Colors.light.textSecondary}
-            />
-            <Text style={[s.roleTitle, role === "student" && s.roleTitleActive]}>학생</Text>
-            <Text style={s.roleDesc}>매일 할당된 범위를 읽고 체크합니다</Text>
-          </Pressable>
-          <Pressable
-            style={[s.roleCard, role === "admin" && s.roleCardActive]}
-            onPress={() => {
-              setRole("admin");
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            }}
-          >
-            <Ionicons
-              name="shield-checkmark"
-              size={32}
-              color={role === "admin" ? Colors.light.tint : Colors.light.textSecondary}
-            />
-            <Text style={[s.roleTitle, role === "admin" && s.roleTitleActive]}>관리자</Text>
-            <Text style={s.roleDesc}>읽기 계획을 설정하고 관리합니다</Text>
-          </Pressable>
+          {ROLES.map((r) => (
+            <Pressable
+              key={r.key}
+              style={[s.roleCard, role === r.key && s.roleCardActive]}
+              onPress={() => {
+                setRole(r.key);
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              }}
+              testID={`role-${r.key}`}
+            >
+              <Ionicons
+                name={r.icon}
+                size={28}
+                color={role === r.key ? Colors.light.tint : Colors.light.textSecondary}
+              />
+              <View style={s.roleTextWrap}>
+                <Text style={[s.roleTitle, role === r.key && s.roleTitleActive]}>{r.label}</Text>
+                <Text style={s.roleDesc}>{r.desc}</Text>
+              </View>
+              {role === r.key && (
+                <Ionicons name="checkmark-circle" size={22} color={Colors.light.tint} />
+              )}
+            </Pressable>
+          ))}
         </View>
       ),
     },
     {
-      title: role === "admin" ? "반 관리" : "반을 선택하세요",
-      subtitle: role === "admin" ? "반을 추가하고 관리하세요" : "소속 반을 선택하세요",
+      title: showClassManagement ? "반 관리" : "반을 선택하세요",
+      subtitle: showClassManagement ? "반을 추가하고 소속 반을 선택하세요" : "소속 반을 선택하세요",
       content: (
         <View>
-          {role === "admin" && (
+          {showClassManagement && (
             <View style={s.addClassWrap}>
               <TextInput
                 style={[s.input, { flex: 1 }]}
@@ -147,9 +150,9 @@ export default function SetupScreen() {
             <View style={s.emptyWrap}>
               <Ionicons name="people-outline" size={48} color={Colors.light.textSecondary} />
               <Text style={s.emptyText}>
-                {role === "admin"
+                {showClassManagement
                   ? "반을 추가해주세요"
-                  : "아직 등록된 반이 없습니다. 관리자에게 문의하세요."}
+                  : "아직 등록된 반이 없습니다.\n관리자에게 문의하세요."}
               </Text>
             </View>
           ) : (
@@ -294,22 +297,28 @@ const s = StyleSheet.create({
     borderColor: Colors.light.border,
   },
   roleWrap: {
-    gap: 16,
+    gap: 12,
   },
   roleCard: {
+    flexDirection: "row",
+    alignItems: "center",
     backgroundColor: Colors.light.card,
     borderRadius: 16,
-    padding: 20,
+    padding: 18,
     borderWidth: 2,
     borderColor: Colors.light.border,
-    gap: 8,
+    gap: 14,
   },
   roleCardActive: {
     borderColor: Colors.light.tint,
     backgroundColor: Colors.light.tintLight,
   },
+  roleTextWrap: {
+    flex: 1,
+    gap: 2,
+  },
   roleTitle: {
-    fontSize: 18,
+    fontSize: 17,
     fontFamily: "NotoSansKR_600SemiBold",
     color: Colors.light.text,
   },
@@ -317,7 +326,7 @@ const s = StyleSheet.create({
     color: Colors.light.tint,
   },
   roleDesc: {
-    fontSize: 14,
+    fontSize: 13,
     fontFamily: "NotoSansKR_400Regular",
     color: Colors.light.textSecondary,
   },
