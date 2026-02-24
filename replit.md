@@ -43,7 +43,7 @@ Preferred communication style: Simple, everyday language.
 
 ### Key Screens
 - **Today (index)**: Date-first navigation with week selector. Shows all 3 difficulty levels at once for the selected date. Supports past/future date completion.
-- **Dashboard**: Monthly progress overview with difficulty selector and calendar view
+- **Dashboard**: Monthly progress overview showing "완료/전체" (dates completed out of total dates with plans). No difficulty tab selector — completion is date-based (any 1 of 상/중/하 completed counts the date). "난이도별 달성 현황" shows the ratio breakdown of which difficulty was chosen for completed dates. Calendar dots are color-coded by the difficulty used.
 - **Settings**: Profile, class selection, role-specific admin/teacher menus
 - **Teacher Progress (/teacher/progress)**: Student progress monitoring by class (accessible to teachers and admins)
 - **Admin Plans/Classes (/admin/*)**: Reading plan and class management (admin only)

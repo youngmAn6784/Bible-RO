@@ -1,8 +1,7 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect } from "react";
 import {
   View,
   Text,
-  Pressable,
   StyleSheet,
   ScrollView,
   Platform,
@@ -10,7 +9,6 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import * as Haptics from "expo-haptics";
 import Animated, { useSharedValue, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import Colors from "@/constants/colors";
 import { useApp } from "@/contexts/AppContext";
@@ -59,9 +57,8 @@ const bs = StyleSheet.create({
 
 export default function DashboardScreen() {
   const insets = useSafeAreaInsets();
-  const { user, isLoading, plans, progressLogs, allUsers, classes, getMonthlyProgress } = useApp();
+  const { user, isLoading, plans, progressLogs, allUsers, classes } = useApp();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
-  const [selectedDifficulty, setSelectedDifficulty] = useState<Difficulty>("medium");
 
   if (isLoading) {
     return (
@@ -71,89 +68,70 @@ export default function DashboardScreen() {
     );
   }
 
-  if (!user) return null;
+  if (!user) {
+    return (
+      <View style={[s.loadingContainer, { paddingTop: insets.top + webTopInset }]}>
+        <ActivityIndicator size="large" color={Colors.light.tint} />
+      </View>
+    );
+  }
 
   const now = new Date();
   const ym = getYearMonth(now);
   const monthNames = ["1월", "2월", "3월", "4월", "5월", "6월", "7월", "8월", "9월", "10월", "11월", "12월"];
 
-  const myProgress = getMonthlyProgress(selectedDifficulty);
-
   const classUsers = allUsers.filter((u) => u.classId === user.classId);
   const className = classes.find((c) => c.id === user.classId)?.name || "미지정";
 
-  const diffCompletionStats = (["high", "medium", "low"] as Difficulty[]).map((d) => {
-    const monthPlans = plans.filter((p) => p.yearMonth === ym && p.difficulty === d);
-    const total = monthPlans.length;
-    const completed = monthPlans.filter((p) => {
-      const key = progressKey(p.date, d);
+  const allDates = new Set<string>();
+  plans.filter((p) => p.yearMonth === ym).forEach((p) => allDates.add(p.date));
+  const totalDates = allDates.size;
+
+  const completedDates = [...allDates].filter((date) => {
+    return (["high", "medium", "low"] as Difficulty[]).some((d) => {
+      const key = progressKey(date, d);
+      return progressLogs[key]?.completed;
+    });
+  });
+  const completedCount = completedDates.length;
+  const overallPercent = totalDates > 0 ? Math.round((completedCount / totalDates) * 100) : 0;
+
+  const diffBreakdown = (["high", "medium", "low"] as Difficulty[]).map((d) => {
+    const count = completedDates.filter((date) => {
+      const key = progressKey(date, d);
       return progressLogs[key]?.completed;
     }).length;
-    const percent = total > 0 ? Math.round((completed / total) * 100) : 0;
-    return { difficulty: d, total, completed, percent };
+    return { difficulty: d, count };
   });
+  const diffTotal = diffBreakdown.reduce((sum, db) => sum + db.count, 0);
 
   return (
     <View style={[s.container, { paddingTop: insets.top + webTopInset }]}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={s.scrollContent}
-        contentInsetAdjustmentBehavior="automatic"
       >
         <Text style={s.screenTitle}>{monthNames[now.getMonth()]} 대시보드</Text>
-
-        <View style={s.diffSelector}>
-          {(["high", "medium", "low"] as Difficulty[]).map((d) => {
-            const active = selectedDifficulty === d;
-            return (
-              <Pressable
-                key={d}
-                style={[
-                  s.diffTab,
-                  active && { backgroundColor: DIFFICULTY_COLORS[d].bg, borderColor: DIFFICULTY_COLORS[d].text },
-                ]}
-                onPress={() => {
-                  setSelectedDifficulty(d);
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                }}
-              >
-                <Text
-                  style={[
-                    s.diffTabText,
-                    active && { color: DIFFICULTY_COLORS[d].text },
-                  ]}
-                >
-                  {DIFFICULTY_LABELS[d]}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
 
         <View style={s.personalCard}>
           <View style={s.cardHeader}>
             <Ionicons name="person-circle" size={24} color={Colors.light.tint} />
             <Text style={s.cardTitle}>개인 성취도</Text>
-            <View style={[s.infoBadge, { backgroundColor: DIFFICULTY_COLORS[selectedDifficulty].bg }]}>
-              <Text style={[s.infoBadgeText, { color: DIFFICULTY_COLORS[selectedDifficulty].text }]}>
-                {DIFFICULTY_LABELS[selectedDifficulty]}
-              </Text>
-            </View>
           </View>
 
           <View style={s.bigStatRow}>
             <View style={s.bigStat}>
-              <Text style={s.bigStatValue}>{myProgress.percent}%</Text>
+              <Text style={s.bigStatValue}>{overallPercent}%</Text>
               <Text style={s.bigStatLabel}>달성률</Text>
             </View>
             <View style={s.bigStatDivider} />
             <View style={s.bigStat}>
-              <Text style={s.bigStatValue}>{myProgress.completed}/{myProgress.total}</Text>
+              <Text style={s.bigStatValue}>{completedCount}/{totalDates}</Text>
               <Text style={s.bigStatLabel}>완료/전체</Text>
             </View>
           </View>
 
-          <AnimatedBar percent={myProgress.percent} color={DIFFICULTY_COLORS[selectedDifficulty].text} delay={200} />
+          <AnimatedBar percent={overallPercent} color={Colors.light.tint} delay={200} />
         </View>
 
         <View style={s.overviewCard}>
@@ -162,21 +140,44 @@ export default function DashboardScreen() {
             <Text style={s.cardTitle}>난이도별 달성 현황</Text>
           </View>
 
-          {diffCompletionStats.map((stat, i) => (
-            <View key={stat.difficulty} style={s.diffRow}>
-              <View style={s.diffRowLeft}>
-                <View style={[s.diffDot, { backgroundColor: DIFFICULTY_COLORS[stat.difficulty].text }]} />
-                <Text style={s.diffLabel}>{DIFFICULTY_LABELS[stat.difficulty]}</Text>
-                <Text style={s.diffCount}>{stat.completed}/{stat.total}</Text>
+          {completedCount === 0 ? (
+            <Text style={s.emptyText}>아직 완료한 읽기가 없습니다</Text>
+          ) : (
+            <>
+              {diffBreakdown.map((db, i) => {
+                const colors = DIFFICULTY_COLORS[db.difficulty];
+                const ratio = diffTotal > 0 ? Math.round((db.count / diffTotal) * 100) : 0;
+                return (
+                  <View key={db.difficulty} style={s.diffRow}>
+                    <View style={s.diffRowLeft}>
+                      <View style={[s.diffDot, { backgroundColor: colors.accent }]} />
+                      <Text style={s.diffLabel}>{DIFFICULTY_LABELS[db.difficulty]}</Text>
+                      <Text style={s.diffCount}>{db.count}회</Text>
+                    </View>
+                    <AnimatedBar
+                      percent={ratio}
+                      color={colors.accent}
+                      delay={i * 150}
+                    />
+                    <Text style={[s.diffPercent, { color: colors.text }]}>{ratio}%</Text>
+                  </View>
+                );
+              })}
+
+              <View style={s.pieRow}>
+                {diffBreakdown.filter((db) => db.count > 0).map((db) => {
+                  const colors = DIFFICULTY_COLORS[db.difficulty];
+                  const ratio = diffTotal > 0 ? Math.round((db.count / diffTotal) * 100) : 0;
+                  return (
+                    <View key={db.difficulty} style={s.pieItem}>
+                      <View style={[s.pieDot, { backgroundColor: colors.accent }]} />
+                      <Text style={s.pieLabel}>{DIFFICULTY_LABELS[db.difficulty]} {ratio}%</Text>
+                    </View>
+                  );
+                })}
               </View>
-              <AnimatedBar
-                percent={stat.percent}
-                color={DIFFICULTY_COLORS[stat.difficulty].text}
-                delay={i * 150}
-              />
-              <Text style={s.diffPercent}>{stat.percent}%</Text>
-            </View>
-          ))}
+            </>
+          )}
         </View>
 
         <View style={s.classCard}>
@@ -196,7 +197,7 @@ export default function DashboardScreen() {
         <View style={s.calendarCard}>
           <View style={s.cardHeader}>
             <Ionicons name="calendar" size={24} color={Colors.light.success} />
-            <Text style={s.cardTitle}>이번 달 읽기 달력 ({DIFFICULTY_LABELS[selectedDifficulty]})</Text>
+            <Text style={s.cardTitle}>이번 달 읽기 달력</Text>
           </View>
           <View style={s.calendarGrid}>
             {["일", "월", "화", "수", "목", "금", "토"].map((day) => (
@@ -218,16 +219,27 @@ export default function DashboardScreen() {
 
               for (let day = 1; day <= daysInMonth; day++) {
                 const ds = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-                const hasPlan = plans.some((p) => p.date === ds && p.difficulty === selectedDifficulty);
-                const key = progressKey(ds, selectedDifficulty);
-                const done = progressLogs[key]?.completed;
+                const hasPlan = allDates.has(ds);
+                const done = (["high", "medium", "low"] as Difficulty[]).some((d) => {
+                  const key = progressKey(ds, d);
+                  return progressLogs[key]?.completed;
+                });
                 const isToday = ds === todayStr;
+
+                let dotColor: string | null = null;
+                if (done) {
+                  const selectedDiff = (["high", "medium", "low"] as Difficulty[]).find((d) => {
+                    const key = progressKey(ds, d);
+                    return progressLogs[key]?.completed;
+                  });
+                  dotColor = selectedDiff ? DIFFICULTY_COLORS[selectedDiff].accent : Colors.light.success;
+                }
 
                 cells.push(
                   <View key={day} style={[s.calCell, isToday && s.calCellToday]}>
                     <Text style={[s.calCellText, isToday && s.calCellTextToday]}>{day}</Text>
                     {hasPlan && (
-                      <View style={[s.calDot, done ? s.calDotDone : s.calDotPending]} />
+                      <View style={[s.calDot, done ? { backgroundColor: dotColor! } : s.calDotPending]} />
                     )}
                   </View>,
                 );
@@ -238,8 +250,16 @@ export default function DashboardScreen() {
           </View>
           <View style={s.legendRow}>
             <View style={s.legendItem}>
-              <View style={[s.legendDot, s.calDotDone]} />
-              <Text style={s.legendText}>완료</Text>
+              <View style={[s.legendDot, { backgroundColor: DIFFICULTY_COLORS.high.accent }]} />
+              <Text style={s.legendText}>상</Text>
+            </View>
+            <View style={s.legendItem}>
+              <View style={[s.legendDot, { backgroundColor: DIFFICULTY_COLORS.medium.accent }]} />
+              <Text style={s.legendText}>중</Text>
+            </View>
+            <View style={s.legendItem}>
+              <View style={[s.legendDot, { backgroundColor: DIFFICULTY_COLORS.low.accent }]} />
+              <Text style={s.legendText}>하</Text>
             </View>
             <View style={s.legendItem}>
               <View style={[s.legendDot, s.calDotPending]} />
@@ -272,28 +292,6 @@ const s = StyleSheet.create({
     fontFamily: "NotoSansKR_700Bold",
     color: Colors.light.text,
     marginBottom: 16,
-  },
-  diffSelector: {
-    flexDirection: "row",
-    gap: 8,
-    marginBottom: 16,
-    backgroundColor: Colors.light.card,
-    borderRadius: 14,
-    padding: 6,
-  },
-  diffTab: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 10,
-    borderRadius: 10,
-    borderWidth: 1.5,
-    borderColor: "transparent",
-  },
-  diffTabText: {
-    fontSize: 15,
-    fontFamily: "NotoSansKR_600SemiBold",
-    color: Colors.light.textSecondary,
   },
   personalCard: {
     backgroundColor: Colors.light.card,
@@ -342,20 +340,18 @@ const s = StyleSheet.create({
     height: 40,
     backgroundColor: Colors.light.border,
   },
-  infoBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
-  infoBadgeText: {
-    fontSize: 12,
-    fontFamily: "NotoSansKR_600SemiBold",
-  },
   overviewCard: {
     backgroundColor: Colors.light.card,
     borderRadius: 20,
     padding: 20,
     marginBottom: 16,
+  },
+  emptyText: {
+    fontSize: 14,
+    fontFamily: "NotoSansKR_400Regular",
+    color: Colors.light.textSecondary,
+    textAlign: "center",
+    paddingVertical: 8,
   },
   diffRow: {
     flexDirection: "row",
@@ -367,7 +363,7 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    width: 85,
+    width: 80,
   },
   diffDot: {
     width: 8,
@@ -387,9 +383,32 @@ const s = StyleSheet.create({
   diffPercent: {
     fontSize: 13,
     fontFamily: "NotoSansKR_600SemiBold",
-    color: Colors.light.text,
     width: 38,
     textAlign: "right",
+  },
+  pieRow: {
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 16,
+    marginTop: 4,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: Colors.light.border,
+  },
+  pieItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  pieDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
+  pieLabel: {
+    fontSize: 13,
+    fontFamily: "NotoSansKR_500Medium",
+    color: Colors.light.text,
   },
   classCard: {
     backgroundColor: Colors.light.card,
@@ -462,22 +481,19 @@ const s = StyleSheet.create({
     height: 6,
     borderRadius: 3,
   },
-  calDotDone: {
-    backgroundColor: Colors.light.success,
-  },
   calDotPending: {
     backgroundColor: Colors.light.danger,
   },
   legendRow: {
     flexDirection: "row",
     justifyContent: "center",
-    gap: 20,
+    gap: 16,
     marginTop: 12,
   },
   legendItem: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: 4,
   },
   legendDot: {
     width: 8,
