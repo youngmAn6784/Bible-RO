@@ -6,8 +6,8 @@ channel = "stable-24_05"
 
 [deployment]
 deploymentTarget = "autoscale"
-build = ["sh", "-c", "npx vite build --config client/vite.config.ts && npm run server:build"]
-run = ["npm", "run", "server:prod"]
+build = ["sh", "-c", "npx vite build --config client/vite.config.ts && esbuild server/index.ts --platform=node --packages=external --bundle --format=cjs --outdir=server_dist"]
+run = ["node", "server_dist/index.js"]
 
 [[ports]]
 localPort = 5000

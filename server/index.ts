@@ -117,7 +117,7 @@ async function setupVite(app: express.Application) {
     if (fs.existsSync(distPath)) {
       log("Serving Vite build from dist/public");
       app.use(express.static(distPath));
-      app.get("*", (req: Request, res: Response, next: NextFunction) => {
+      app.get("/{*splat}", (req: Request, res: Response, next: NextFunction) => {
         if (req.path.startsWith("/api")) {
           return next();
         }

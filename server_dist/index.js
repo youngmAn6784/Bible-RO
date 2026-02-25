@@ -1,18 +1,40 @@
+"use strict";
+var __create = Object.create;
 var __defProp = Object.defineProperty;
+var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __getProtoOf = Object.getPrototypeOf;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
 var __export = (target, all) => {
   for (var name in all)
     __defProp(target, name, { get: all[name], enumerable: true });
 };
+var __copyProps = (to, from, except, desc) => {
+  if (from && typeof from === "object" || typeof from === "function") {
+    for (let key of __getOwnPropNames(from))
+      if (!__hasOwnProp.call(to, key) && key !== except)
+        __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+  }
+  return to;
+};
+var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
+  // If the importer is in node compatibility mode or this is not an ESM
+  // file that has been converted to a CommonJS file using a Babel-
+  // compatible transform (i.e. "__esModule" has not been set), then set
+  // "default" to the CommonJS "module.exports" for node compatibility.
+  isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
+  mod
+));
 
 // server/index.ts
-import express from "express";
+var import_express = __toESM(require("express"));
 
 // server/routes.ts
-import { createServer } from "node:http";
+var import_node_http = require("node:http");
 
 // server/db.ts
-import { drizzle } from "drizzle-orm/neon-serverless";
-import ws from "ws";
+var import_neon_serverless = require("drizzle-orm/neon-serverless");
+var import_ws = __toESM(require("ws"));
 
 // shared/schema.ts
 var schema_exports = {};
@@ -23,37 +45,37 @@ __export(schema_exports, {
   readingPlans: () => readingPlans,
   users: () => users
 });
-import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, boolean, uniqueIndex } from "drizzle-orm/pg-core";
-import { createInsertSchema } from "drizzle-zod";
-var users = pgTable("users", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  personalId: varchar("personal_id", { length: 6 }).notNull().unique(),
-  name: text("name").notNull(),
-  role: varchar("role", { length: 20 }).notNull().default("student"),
-  classId: varchar("class_id", { length: 255 }).notNull().default("")
+var import_drizzle_orm = require("drizzle-orm");
+var import_pg_core = require("drizzle-orm/pg-core");
+var import_drizzle_zod = require("drizzle-zod");
+var users = (0, import_pg_core.pgTable)("users", {
+  id: (0, import_pg_core.varchar)("id").primaryKey().default(import_drizzle_orm.sql`gen_random_uuid()`),
+  personalId: (0, import_pg_core.varchar)("personal_id", { length: 6 }).notNull().unique(),
+  name: (0, import_pg_core.text)("name").notNull(),
+  role: (0, import_pg_core.varchar)("role", { length: 20 }).notNull().default("student"),
+  classId: (0, import_pg_core.varchar)("class_id", { length: 255 }).notNull().default("")
 });
-var classes = pgTable("classes", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  name: text("name").notNull()
+var classes = (0, import_pg_core.pgTable)("classes", {
+  id: (0, import_pg_core.varchar)("id").primaryKey().default(import_drizzle_orm.sql`gen_random_uuid()`),
+  name: (0, import_pg_core.text)("name").notNull()
 });
-var readingPlans = pgTable("reading_plans", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  date: varchar("date", { length: 10 }).notNull(),
-  difficulty: varchar("difficulty", { length: 10 }).notNull(),
-  passage: text("passage").notNull(),
-  yearMonth: varchar("year_month", { length: 7 }).notNull()
+var readingPlans = (0, import_pg_core.pgTable)("reading_plans", {
+  id: (0, import_pg_core.varchar)("id").primaryKey().default(import_drizzle_orm.sql`gen_random_uuid()`),
+  date: (0, import_pg_core.varchar)("date", { length: 10 }).notNull(),
+  difficulty: (0, import_pg_core.varchar)("difficulty", { length: 10 }).notNull(),
+  passage: (0, import_pg_core.text)("passage").notNull(),
+  yearMonth: (0, import_pg_core.varchar)("year_month", { length: 7 }).notNull()
 });
-var progressLogs = pgTable("progress_logs", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  userId: varchar("user_id").notNull().references(() => users.id),
-  date: varchar("date", { length: 10 }).notNull(),
-  difficulty: varchar("difficulty", { length: 10 }).notNull(),
-  completed: boolean("completed").notNull().default(false)
+var progressLogs = (0, import_pg_core.pgTable)("progress_logs", {
+  id: (0, import_pg_core.varchar)("id").primaryKey().default(import_drizzle_orm.sql`gen_random_uuid()`),
+  userId: (0, import_pg_core.varchar)("user_id").notNull().references(() => users.id),
+  date: (0, import_pg_core.varchar)("date", { length: 10 }).notNull(),
+  difficulty: (0, import_pg_core.varchar)("difficulty", { length: 10 }).notNull(),
+  completed: (0, import_pg_core.boolean)("completed").notNull().default(false)
 }, (table) => [
-  uniqueIndex("progress_user_date_diff").on(table.userId, table.date, table.difficulty)
+  (0, import_pg_core.uniqueIndex)("progress_user_date_diff").on(table.userId, table.date, table.difficulty)
 ]);
-var insertUserSchema = createInsertSchema(users).pick({
+var insertUserSchema = (0, import_drizzle_zod.createInsertSchema)(users).pick({
   personalId: true,
   name: true,
   role: true,
@@ -64,14 +86,14 @@ var insertUserSchema = createInsertSchema(users).pick({
 if (!process.env.DATABASE_URL) {
   throw new Error("DATABASE_URL must be set");
 }
-var db = drizzle({
+var db = (0, import_neon_serverless.drizzle)({
   connection: process.env.DATABASE_URL,
   schema: schema_exports,
-  ws
+  ws: import_ws.default
 });
 
 // server/routes.ts
-import { eq, and } from "drizzle-orm";
+var import_drizzle_orm2 = require("drizzle-orm");
 async function registerRoutes(app2) {
   app2.post("/api/auth/register", async (req, res) => {
     try {
@@ -79,7 +101,7 @@ async function registerRoutes(app2) {
       if (!personalId || !name || !role) {
         return res.status(400).json({ error: "\uD544\uC218 \uC815\uBCF4\uAC00 \uB204\uB77D\uB418\uC5C8\uC2B5\uB2C8\uB2E4" });
       }
-      const existing = await db.select().from(users).where(eq(users.personalId, personalId));
+      const existing = await db.select().from(users).where((0, import_drizzle_orm2.eq)(users.personalId, personalId));
       if (existing.length > 0) {
         return res.status(409).json({ error: "\uC774\uBBF8 \uC0AC\uC6A9 \uC911\uC778 ID\uC785\uB2C8\uB2E4" });
       }
@@ -96,7 +118,7 @@ async function registerRoutes(app2) {
         return res.status(400).json({ error: "ID\uC640 \uC774\uB984\uC744 \uC785\uB825\uD574\uC8FC\uC138\uC694" });
       }
       const [user] = await db.select().from(users).where(
-        and(eq(users.personalId, personalId), eq(users.name, name))
+        (0, import_drizzle_orm2.and)((0, import_drizzle_orm2.eq)(users.personalId, personalId), (0, import_drizzle_orm2.eq)(users.name, name))
       );
       if (!user) {
         return res.status(401).json({ error: "\uC77C\uCE58\uD558\uB294 \uACC4\uC815\uC774 \uC5C6\uC2B5\uB2C8\uB2E4" });
@@ -118,7 +140,7 @@ async function registerRoutes(app2) {
     try {
       const { id } = req.params;
       const updates = req.body;
-      const [updated] = await db.update(users).set(updates).where(eq(users.id, id)).returning();
+      const [updated] = await db.update(users).set(updates).where((0, import_drizzle_orm2.eq)(users.id, id)).returning();
       if (!updated) return res.status(404).json({ error: "\uC0AC\uC6A9\uC790\uB97C \uCC3E\uC744 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4" });
       res.json(updated);
     } catch (e) {
@@ -146,7 +168,7 @@ async function registerRoutes(app2) {
   app2.delete("/api/classes/:id", async (req, res) => {
     try {
       const { id } = req.params;
-      await db.delete(classes).where(eq(classes.id, id));
+      await db.delete(classes).where((0, import_drizzle_orm2.eq)(classes.id, id));
       res.json({ success: true });
     } catch (e) {
       res.status(500).json({ error: e.message });
@@ -194,7 +216,7 @@ async function registerRoutes(app2) {
   app2.delete("/api/plans/:id", async (req, res) => {
     try {
       const { id } = req.params;
-      await db.delete(readingPlans).where(eq(readingPlans.id, id));
+      await db.delete(readingPlans).where((0, import_drizzle_orm2.eq)(readingPlans.id, id));
       res.json({ success: true });
     } catch (e) {
       res.status(500).json({ error: e.message });
@@ -203,7 +225,7 @@ async function registerRoutes(app2) {
   app2.get("/api/progress/:userId", async (req, res) => {
     try {
       const { userId } = req.params;
-      const logs = await db.select().from(progressLogs).where(eq(progressLogs.userId, userId));
+      const logs = await db.select().from(progressLogs).where((0, import_drizzle_orm2.eq)(progressLogs.userId, userId));
       const result = {};
       for (const log2 of logs) {
         const key = `${log2.date}_${log2.difficulty}`;
@@ -221,14 +243,14 @@ async function registerRoutes(app2) {
         return res.status(400).json({ error: "\uD544\uC218 \uC815\uBCF4\uAC00 \uB204\uB77D\uB418\uC5C8\uC2B5\uB2C8\uB2E4" });
       }
       const existing = await db.select().from(progressLogs).where(
-        and(
-          eq(progressLogs.userId, userId),
-          eq(progressLogs.date, date),
-          eq(progressLogs.difficulty, difficulty)
+        (0, import_drizzle_orm2.and)(
+          (0, import_drizzle_orm2.eq)(progressLogs.userId, userId),
+          (0, import_drizzle_orm2.eq)(progressLogs.date, date),
+          (0, import_drizzle_orm2.eq)(progressLogs.difficulty, difficulty)
         )
       );
       if (existing.length > 0) {
-        await db.update(progressLogs).set({ completed }).where(eq(progressLogs.id, existing[0].id));
+        await db.update(progressLogs).set({ completed }).where((0, import_drizzle_orm2.eq)(progressLogs.id, existing[0].id));
       } else {
         await db.insert(progressLogs).values({ userId, date, difficulty, completed });
       }
@@ -245,14 +267,14 @@ async function registerRoutes(app2) {
       res.status(500).json({ error: e.message });
     }
   });
-  const httpServer = createServer(app2);
+  const httpServer = (0, import_node_http.createServer)(app2);
   return httpServer;
 }
 
 // server/index.ts
-import * as fs from "fs";
-import * as path from "path";
-var app = express();
+var fs = __toESM(require("fs"));
+var path = __toESM(require("path"));
+var app = (0, import_express.default)();
 var log = console.log;
 function setupCors(app2) {
   app2.use((req, res, next) => {
@@ -285,13 +307,13 @@ function setupCors(app2) {
 }
 function setupBodyParsing(app2) {
   app2.use(
-    express.json({
+    import_express.default.json({
       verify: (req, _res, buf) => {
         req.rawBody = buf;
       }
     })
   );
-  app2.use(express.urlencoded({ extended: false }));
+  app2.use(import_express.default.urlencoded({ extended: false }));
 }
 function setupRequestLogging(app2) {
   app2.use((req, res, next) => {
@@ -333,8 +355,8 @@ async function setupVite(app2) {
     const distPath = path.resolve(process.cwd(), "dist", "public");
     if (fs.existsSync(distPath)) {
       log("Serving Vite build from dist/public");
-      app2.use(express.static(distPath));
-      app2.get("*", (req, res, next) => {
+      app2.use(import_express.default.static(distPath));
+      app2.get("/{*splat}", (req, res, next) => {
         if (req.path.startsWith("/api")) {
           return next();
         }
