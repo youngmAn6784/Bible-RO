@@ -121,10 +121,10 @@ function StudentDashboard() {
           const lowPct = totalPlans > 0 ? Math.round((lowStat.completed / totalPlans) * 100) : 0;
           const incPct = totalPlans > 0 ? Math.round((totalIncomplete / totalPlans) * 100) : 0;
           const segments = [
-            { percent: highPct, color: DIFFICULTY_COLORS.high.accent, label: DIFFICULTY_LABELS.high },
-            { percent: medPct, color: DIFFICULTY_COLORS.medium.accent, label: DIFFICULTY_LABELS.medium },
-            { percent: lowPct, color: DIFFICULTY_COLORS.low.accent, label: DIFFICULTY_LABELS.low },
-            { percent: incPct, color: INCOMPLETE_COLOR, label: "미완료" },
+            { percent: highPct, color: DIFFICULTY_COLORS.high.accent, label: DIFFICULTY_LABELS.high, count: highStat.completed },
+            { percent: medPct, color: DIFFICULTY_COLORS.medium.accent, label: DIFFICULTY_LABELS.medium, count: mediumStat.completed },
+            { percent: lowPct, color: DIFFICULTY_COLORS.low.accent, label: DIFFICULTY_LABELS.low, count: lowStat.completed },
+            { percent: incPct, color: INCOMPLETE_COLOR, label: "미완료", count: totalIncomplete },
           ];
           return (
             <>
@@ -133,7 +133,7 @@ function StudentDashboard() {
                 {segments.map((seg, i) => (
                   <div key={i} style={{ display: "flex", alignItems: "center", gap: 4 }}>
                     <span style={{ width: 8, height: 8, borderRadius: 4, background: seg.color, display: "inline-block" }} />
-                    <span style={{ fontSize: 12, color: Colors.light.textSecondary }}>{seg.label} {seg.percent}%</span>
+                    <span style={{ fontSize: 12, color: Colors.light.textSecondary }}>{seg.label} {seg.count}개 ({seg.percent}%)</span>
                   </div>
                 ))}
               </div>

@@ -32,7 +32,8 @@ export default function TeacherProgress() {
   const { user, allUsers, classes, plans, allProgressLogs, deleteUser } = useApp();
 
   const isAdmin = user?.role === "admin";
-  const [selectedClassId, setSelectedClassId] = useState(user?.classId || "");
+  const firstClassId = classes.length > 0 ? classes[0].id : "";
+  const [selectedClassId, setSelectedClassId] = useState(isAdmin ? firstClassId : (user?.classId || ""));
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"student" | "teacher">("student");
 
@@ -54,7 +55,7 @@ export default function TeacherProgress() {
   const totalDays = uniquePlanDates.size;
 
   function getStudentStackedStats(studentId: string) {
-    if (totalDays === 0) return { high: 0, medium: 0, low: 0, incomplete: 100, completedDays: 0, totalDays: 0 };
+    if (totalDays === 0) return { high: 0, medium: 0, low: 0, incomplete: 100, highCount: 0, mediumCount: 0, lowCount: 0, incompleteCount: 0, completedDays: 0, totalDays: 0 };
 
     let highCount = 0, mediumCount = 0, lowCount = 0;
     for (const date of uniquePlanDates) {
@@ -71,11 +72,16 @@ export default function TeacherProgress() {
     }
 
     const completedDays = highCount + mediumCount + lowCount;
+    const incompleteCount = totalDays - completedDays;
     return {
       high: totalDays > 0 ? Math.round((highCount / totalDays) * 100) : 0,
       medium: totalDays > 0 ? Math.round((mediumCount / totalDays) * 100) : 0,
       low: totalDays > 0 ? Math.round((lowCount / totalDays) * 100) : 0,
-      incomplete: totalDays > 0 ? Math.round(((totalDays - completedDays) / totalDays) * 100) : 0,
+      incomplete: totalDays > 0 ? Math.round((incompleteCount / totalDays) * 100) : 0,
+      highCount,
+      mediumCount,
+      lowCount,
+      incompleteCount,
       completedDays,
       totalDays,
     };
@@ -163,10 +169,10 @@ export default function TeacherProgress() {
                 {studentsInClass.map((student) => {
                   const stats = getStudentStackedStats(student.id);
                   const segments = [
-                    { percent: stats.high, color: DIFFICULTY_COLORS.high.accent },
-                    { percent: stats.medium, color: DIFFICULTY_COLORS.medium.accent },
-                    { percent: stats.low, color: DIFFICULTY_COLORS.low.accent },
-                    { percent: stats.incomplete, color: INCOMPLETE_COLOR },
+                    { percent: stats.high, color: DIFFICULTY_COLORS.high.accent, label: DIFFICULTY_LABELS.high, count: stats.highCount },
+                    { percent: stats.medium, color: DIFFICULTY_COLORS.medium.accent, label: DIFFICULTY_LABELS.medium, count: stats.mediumCount },
+                    { percent: stats.low, color: DIFFICULTY_COLORS.low.accent, label: DIFFICULTY_LABELS.low, count: stats.lowCount },
+                    { percent: stats.incomplete, color: INCOMPLETE_COLOR, label: "미완료", count: stats.incompleteCount },
                   ];
                   return (
                     <div key={student.id} style={styles.studentCard}>
@@ -185,14 +191,14 @@ export default function TeacherProgress() {
                           </button>
                         )}
                       </div>
-                      <StackedBar segments={segments} height={14} />
-                      <div style={{ display: "flex", justifyContent: "space-between", marginTop: 6 }}>
-                        <span style={{ fontSize: 12, color: Colors.light.textSecondary }}>
-                          완료 {stats.completedDays}/{stats.totalDays}일
-                        </span>
-                        <span style={{ fontSize: 12, fontWeight: 600, color: Colors.light.tint }}>
-                          {stats.totalDays > 0 ? Math.round((stats.completedDays / stats.totalDays) * 100) : 0}%
-                        </span>
+                      <StackedBar segments={segments} height={18} />
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 8 }}>
+                        {segments.map((seg, i) => (
+                          <div key={i} style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                            <span style={{ width: 7, height: 7, borderRadius: 4, background: seg.color, display: "inline-block" }} />
+                            <span style={{ fontSize: 11, color: Colors.light.textSecondary }}>{seg.label} {seg.count}개 ({seg.percent}%)</span>
+                          </div>
+                        ))}
                       </div>
                     </div>
                   );
