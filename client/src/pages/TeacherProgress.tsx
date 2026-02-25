@@ -34,6 +34,7 @@ export default function TeacherProgress() {
   const isAdmin = user?.role === "admin";
   const [selectedClassId, setSelectedClassId] = useState(user?.classId || "");
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<"student" | "teacher">("student");
 
   const now = new Date();
   const currentMonth = now.getMonth() + 1;
@@ -43,6 +44,9 @@ export default function TeacherProgress() {
   const selectedClass = classes.find((c) => c.id === effectiveClassId);
   const studentsInClass = allUsers.filter(
     (u) => u.classId === effectiveClassId && u.role === "student",
+  );
+  const teachersInClass = allUsers.filter(
+    (u) => u.classId === effectiveClassId && u.role === "teacher",
   );
 
   const monthPlans = plans.filter((p) => p.yearMonth === yearMonth);
@@ -83,7 +87,7 @@ export default function TeacherProgress() {
         <button style={styles.backButton} onClick={() => navigate(-1)}>
           <ChevronLeft size={24} color={Colors.light.text} />
         </button>
-        <h1 style={styles.navTitle}>학생 현황 관리</h1>
+        <h1 style={styles.navTitle}>이용자 관리</h1>
         <div style={{ width: 40 }} />
       </div>
 
@@ -105,87 +109,107 @@ export default function TeacherProgress() {
           </div>
         )}
 
-        {selectedClass && (
-          <div style={styles.sectionHeader}>
-            <Users size={18} color={Colors.light.tint} />
-            <span style={styles.sectionTitle}>
-              {selectedClass.name} · {studentsInClass.length}명
-            </span>
-          </div>
-        )}
-
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 14 }}>
+        <div style={{ display: "flex", gap: 0, marginBottom: 16, background: Colors.light.border, borderRadius: 12, padding: 3 }}>
           {[
-            { label: DIFFICULTY_LABELS.high, color: DIFFICULTY_COLORS.high.accent },
-            { label: DIFFICULTY_LABELS.medium, color: DIFFICULTY_COLORS.medium.accent },
-            { label: DIFFICULTY_LABELS.low, color: DIFFICULTY_COLORS.low.accent },
-            { label: "미완료", color: INCOMPLETE_COLOR },
-          ].map((item) => (
-            <div key={item.label} style={{ display: "flex", alignItems: "center", gap: 4 }}>
-              <span style={{ width: 8, height: 8, borderRadius: 4, background: item.color, display: "inline-block" }} />
-              <span style={{ fontSize: 12, color: Colors.light.textSecondary }}>{item.label}</span>
-            </div>
+            { key: "student" as const, label: `학생 ${studentsInClass.length}` },
+            { key: "teacher" as const, label: `교사 ${teachersInClass.length}` },
+          ].map((tab) => (
+            <button
+              key={tab.key}
+              onClick={() => setActiveTab(tab.key)}
+              style={{
+                flex: 1,
+                padding: "10px 0",
+                borderRadius: 10,
+                border: "none",
+                fontSize: 14,
+                fontWeight: 600,
+                fontFamily: "'Noto Sans KR', sans-serif",
+                cursor: "pointer",
+                background: activeTab === tab.key ? Colors.light.card : "transparent",
+                color: activeTab === tab.key ? Colors.light.tint : Colors.light.textSecondary,
+                boxShadow: activeTab === tab.key ? "0 1px 3px rgba(0,0,0,0.08)" : "none",
+                transition: "all 0.2s",
+              }}
+            >
+              {tab.label}
+            </button>
           ))}
         </div>
 
-        {studentsInClass.length === 0 ? (
-          <div style={styles.emptyState}>
-            <Users size={48} color={Colors.light.border} />
-            <p style={styles.emptyText}>이 반에 등록된 학생이 없습니다.</p>
-          </div>
-        ) : (
-          <div style={styles.studentList}>
-            {studentsInClass.map((student) => {
-              const stats = getStudentStackedStats(student.id);
-              const segments = [
-                { percent: stats.high, color: DIFFICULTY_COLORS.high.accent },
-                { percent: stats.medium, color: DIFFICULTY_COLORS.medium.accent },
-                { percent: stats.low, color: DIFFICULTY_COLORS.low.accent },
-                { percent: stats.incomplete, color: INCOMPLETE_COLOR },
-              ];
-              return (
-                <div key={student.id} style={styles.studentCard}>
-                  <div style={styles.studentHeader}>
-                    <div style={styles.avatarCircle}>
-                      <User size={20} color={Colors.light.tint} />
-                    </div>
-                    <span style={styles.studentName}>{student.name}</span>
-                    <span style={styles.personalIdBadge}>#{student.personalId}</span>
-                    {isAdmin && (
-                      <button
-                        onClick={() => setDeleteTargetId(student.id)}
-                        style={{ background: "none", border: "none", cursor: "pointer", padding: 6, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", marginLeft: 4 }}
-                      >
-                        <Trash2 size={16} color={Colors.light.danger} />
-                      </button>
-                    )}
-                  </div>
-                  <StackedBar segments={segments} height={14} />
-                  <div style={{ display: "flex", justifyContent: "space-between", marginTop: 6 }}>
-                    <span style={{ fontSize: 12, color: Colors.light.textSecondary }}>
-                      완료 {stats.completedDays}/{stats.totalDays}일
-                    </span>
-                    <span style={{ fontSize: 12, fontWeight: 600, color: Colors.light.tint }}>
-                      {stats.totalDays > 0 ? Math.round((stats.completedDays / stats.totalDays) * 100) : 0}%
-                    </span>
-                  </div>
+        {activeTab === "student" && (
+          <>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 14 }}>
+              {[
+                { label: DIFFICULTY_LABELS.high, color: DIFFICULTY_COLORS.high.accent },
+                { label: DIFFICULTY_LABELS.medium, color: DIFFICULTY_COLORS.medium.accent },
+                { label: DIFFICULTY_LABELS.low, color: DIFFICULTY_COLORS.low.accent },
+                { label: "미완료", color: INCOMPLETE_COLOR },
+              ].map((item) => (
+                <div key={item.label} style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                  <span style={{ width: 8, height: 8, borderRadius: 4, background: item.color, display: "inline-block" }} />
+                  <span style={{ fontSize: 12, color: Colors.light.textSecondary }}>{item.label}</span>
                 </div>
-              );
-            })}
-          </div>
+              ))}
+            </div>
+
+            {studentsInClass.length === 0 ? (
+              <div style={styles.emptyState}>
+                <Users size={48} color={Colors.light.border} />
+                <p style={styles.emptyText}>이 반에 등록된 학생이 없습니다.</p>
+              </div>
+            ) : (
+              <div style={styles.studentList}>
+                {studentsInClass.map((student) => {
+                  const stats = getStudentStackedStats(student.id);
+                  const segments = [
+                    { percent: stats.high, color: DIFFICULTY_COLORS.high.accent },
+                    { percent: stats.medium, color: DIFFICULTY_COLORS.medium.accent },
+                    { percent: stats.low, color: DIFFICULTY_COLORS.low.accent },
+                    { percent: stats.incomplete, color: INCOMPLETE_COLOR },
+                  ];
+                  return (
+                    <div key={student.id} style={styles.studentCard}>
+                      <div style={styles.studentHeader}>
+                        <div style={styles.avatarCircle}>
+                          <User size={20} color={Colors.light.tint} />
+                        </div>
+                        <span style={styles.studentName}>{student.name}</span>
+                        <span style={styles.personalIdBadge}>#{student.personalId}</span>
+                        {isAdmin && (
+                          <button
+                            onClick={() => setDeleteTargetId(student.id)}
+                            style={{ background: "none", border: "none", cursor: "pointer", padding: 6, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", marginLeft: 4 }}
+                          >
+                            <Trash2 size={16} color={Colors.light.danger} />
+                          </button>
+                        )}
+                      </div>
+                      <StackedBar segments={segments} height={14} />
+                      <div style={{ display: "flex", justifyContent: "space-between", marginTop: 6 }}>
+                        <span style={{ fontSize: 12, color: Colors.light.textSecondary }}>
+                          완료 {stats.completedDays}/{stats.totalDays}일
+                        </span>
+                        <span style={{ fontSize: 12, fontWeight: 600, color: Colors.light.tint }}>
+                          {stats.totalDays > 0 ? Math.round((stats.completedDays / stats.totalDays) * 100) : 0}%
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </>
         )}
 
-        {isAdmin && (() => {
-          const teachersInClass = allUsers.filter(
-            (u) => u.classId === effectiveClassId && u.role === "teacher",
-          );
-          if (teachersInClass.length === 0) return null;
-          return (
-            <>
-              <div style={{ ...styles.sectionHeader, marginTop: 20 }}>
-                <Users size={18} color={Colors.light.accent} />
-                <span style={styles.sectionTitle}>교사 {teachersInClass.length}명</span>
+        {activeTab === "teacher" && (
+          <>
+            {teachersInClass.length === 0 ? (
+              <div style={styles.emptyState}>
+                <Users size={48} color={Colors.light.border} />
+                <p style={styles.emptyText}>이 반에 등록된 교사가 없습니다.</p>
               </div>
+            ) : (
               <div style={styles.studentList}>
                 {teachersInClass.map((teacher) => (
                   <div key={teacher.id} style={styles.studentCard}>
@@ -195,19 +219,21 @@ export default function TeacherProgress() {
                       </div>
                       <span style={styles.studentName}>{teacher.name}</span>
                       <span style={styles.personalIdBadge}>#{teacher.personalId}</span>
-                      <button
-                        onClick={() => setDeleteTargetId(teacher.id)}
-                        style={{ background: "none", border: "none", cursor: "pointer", padding: 6, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", marginLeft: 4 }}
-                      >
-                        <Trash2 size={16} color={Colors.light.danger} />
-                      </button>
+                      {isAdmin && (
+                        <button
+                          onClick={() => setDeleteTargetId(teacher.id)}
+                          style={{ background: "none", border: "none", cursor: "pointer", padding: 6, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", marginLeft: 4 }}
+                        >
+                          <Trash2 size={16} color={Colors.light.danger} />
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))}
               </div>
-            </>
-          );
-        })()}
+            )}
+          </>
+        )}
       </div>
 
       {deleteTargetId && (() => {

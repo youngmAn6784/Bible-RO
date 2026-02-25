@@ -108,45 +108,38 @@ function StudentDashboard() {
 
       <div style={CARD_STYLE}>
         <div style={{ fontSize: 15, fontWeight: 600, color: Colors.light.text, marginBottom: 14 }}>난이도별 진행</div>
-        {difficulties.map((d, i) => (
-          <div key={d} style={{ marginBottom: i < 2 ? 14 : 0 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <span style={{
-                  display: "inline-block", width: 10, height: 10, borderRadius: 5,
-                  background: DIFFICULTY_COLORS[d].accent,
-                }} />
-                <span style={{ fontSize: 14, fontWeight: 500, color: Colors.light.text }}>
-                  {DIFFICULTY_LABELS[d]}
-                </span>
+        {(() => {
+          const INCOMPLETE_COLOR = "#CBD5E1";
+          const highStat = diffStats[0];
+          const mediumStat = diffStats[1];
+          const lowStat = diffStats[2];
+          const totalPlans = highStat.total + mediumStat.total + lowStat.total;
+          const totalCompleted = highStat.completed + mediumStat.completed + lowStat.completed;
+          const totalIncomplete = totalPlans - totalCompleted;
+          const highPct = totalPlans > 0 ? Math.round((highStat.completed / totalPlans) * 100) : 0;
+          const medPct = totalPlans > 0 ? Math.round((mediumStat.completed / totalPlans) * 100) : 0;
+          const lowPct = totalPlans > 0 ? Math.round((lowStat.completed / totalPlans) * 100) : 0;
+          const incPct = totalPlans > 0 ? Math.round((totalIncomplete / totalPlans) * 100) : 0;
+          const segments = [
+            { percent: highPct, color: DIFFICULTY_COLORS.high.accent, label: DIFFICULTY_LABELS.high },
+            { percent: medPct, color: DIFFICULTY_COLORS.medium.accent, label: DIFFICULTY_LABELS.medium },
+            { percent: lowPct, color: DIFFICULTY_COLORS.low.accent, label: DIFFICULTY_LABELS.low },
+            { percent: incPct, color: INCOMPLETE_COLOR, label: "미완료" },
+          ];
+          return (
+            <>
+              <StackedBar segments={segments} height={24} />
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 10 }}>
+                {segments.map((seg, i) => (
+                  <div key={i} style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                    <span style={{ width: 8, height: 8, borderRadius: 4, background: seg.color, display: "inline-block" }} />
+                    <span style={{ fontSize: 12, color: Colors.light.textSecondary }}>{seg.label} {seg.percent}%</span>
+                  </div>
+                ))}
               </div>
-              <span style={{ fontSize: 13, color: Colors.light.textSecondary }}>
-                {diffStats[i].completed}/{diffStats[i].total} ({diffStats[i].percent}%)
-              </span>
-            </div>
-            <AnimatedBar percent={diffStats[i].percent} color={DIFFICULTY_COLORS[d].accent} delay={200 + i * 150} />
-          </div>
-        ))}
-
-        <div style={{
-          display: "flex", justifyContent: "center", gap: 20, marginTop: 18, paddingTop: 14,
-          borderTop: `1px solid ${Colors.light.border}`,
-        }}>
-          {difficulties.map((d, i) => {
-            const ratio = totalAll > 0 ? Math.round((totalByDiff[i] / totalAll) * 100) : 0;
-            return (
-              <div key={d} style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                <span style={{
-                  width: 10, height: 10, borderRadius: 5, display: "inline-block",
-                  background: DIFFICULTY_COLORS[d].accent,
-                }} />
-                <span style={{ fontSize: 12, color: Colors.light.textSecondary }}>
-                  {DIFFICULTY_LABELS[d]} {ratio}%
-                </span>
-              </div>
-            );
-          })}
-        </div>
+            </>
+          );
+        })()}
       </div>
 
       {userClass && (
@@ -209,7 +202,7 @@ function StudentDashboard() {
                 {status && status.type === "pending" && (
                   <span style={{
                     width: 6, height: 6, borderRadius: 3,
-                    background: Colors.light.danger,
+                    background: "#CBD5E1",
                     display: "inline-block",
                   }} />
                 )}
@@ -234,7 +227,7 @@ function StudentDashboard() {
           <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
             <span style={{
               width: 6, height: 6, borderRadius: 3, display: "inline-block",
-              background: Colors.light.danger,
+              background: "#CBD5E1",
             }} />
             <span style={{ fontSize: 11, color: Colors.light.textSecondary }}>미완료</span>
           </div>

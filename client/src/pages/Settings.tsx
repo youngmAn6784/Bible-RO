@@ -88,7 +88,7 @@ export default function Settings() {
           <h2 style={{ fontSize: 16, fontWeight: 700, color: c.text, margin: "0 0 12px 0" }}>관리 메뉴</h2>
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
             {[
-              { label: "학생 현황 관리", path: "/teacher/progress", icon: BarChart3 },
+              { label: "이용자 관리", path: "/teacher/progress", icon: BarChart3 },
               { label: "읽기 계획 관리", path: "/admin/plans", icon: Calendar },
               { label: "반 관리", path: "/admin/classes", icon: Users },
             ].map((item) => (
@@ -114,7 +114,7 @@ export default function Settings() {
             style={{ display: "flex", alignItems: "center", padding: "14px 4px", cursor: "pointer" }}
           >
             <BarChart3 size={20} color={c.tint} style={{ marginRight: 12 }} />
-            <span style={{ flex: 1, fontSize: 15, color: c.text }}>학생 현황 관리</span>
+            <span style={{ flex: 1, fontSize: 15, color: c.text }}>이용자 관리</span>
             <ChevronRight size={18} color={c.textSecondary} />
           </div>
         </div>

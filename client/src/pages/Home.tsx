@@ -123,7 +123,7 @@ function AdminHome() {
         {[
           { label: "읽기 계획 관리", icon: <Book size={18} color={Colors.light.tint} />, path: "/admin/plans" },
           { label: "반 관리", icon: <Users size={18} color={Colors.light.tint} />, path: "/admin/classes" },
-          { label: "학생 현황 관리", icon: <BarChart3 size={18} color={Colors.light.tint} />, path: "/teacher/progress" },
+          { label: "이용자 관리", icon: <BarChart3 size={18} color={Colors.light.tint} />, path: "/teacher/progress" },
         ].map((menu, i) => (
           <div
             key={i}
@@ -451,7 +451,7 @@ function TeacherHome() {
 }
 
 function StudentHome() {
-  const { user, plans, progressLogs, toggleProgress, getPlansForDate, getMonthlyProgress, getStreak } = useApp();
+  const { user, plans, progressLogs, toggleProgress, getPlansForDate, getStreak } = useApp();
   const [selectedDate, setSelectedDate] = useState(new Date());
 
   const dateStr = getDateString(selectedDate);
@@ -544,67 +544,6 @@ function StudentHome() {
         </div>
       </div>
 
-      <div
-        style={{
-          background: Colors.light.card,
-          borderRadius: 12,
-          padding: 20,
-          border: `1px solid ${Colors.light.border}`,
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 16 }}>
-          <BarChart3 size={18} color={Colors.light.tint} />
-          <h2 style={{ fontSize: 16, fontWeight: 600, color: Colors.light.text, margin: 0 }}>이 달 진행 현황</h2>
-        </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-          {difficulties.map((diff) => {
-            const { total, completed, percent } = getMonthlyProgress(diff);
-            const colors = DIFFICULTY_COLORS[diff];
-            return (
-              <div key={diff}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                    <span
-                      style={{
-                        background: colors.accent,
-                        color: "#fff",
-                        borderRadius: 4,
-                        padding: "1px 8px",
-                        fontSize: 12,
-                        fontWeight: 600,
-                      }}
-                    >
-                      {DIFFICULTY_LABELS[diff]}
-                    </span>
-                    <span style={{ fontSize: 13, color: Colors.light.textSecondary }}>
-                      {completed}/{total}
-                    </span>
-                  </div>
-                  <span style={{ fontSize: 13, fontWeight: 600, color: colors.text }}>{percent}%</span>
-                </div>
-                <div
-                  style={{
-                    height: 8,
-                    borderRadius: 4,
-                    background: colors.bg,
-                    overflow: "hidden",
-                  }}
-                >
-                  <div
-                    style={{
-                      height: "100%",
-                      width: `${percent}%`,
-                      background: colors.accent,
-                      borderRadius: 4,
-                      transition: "width 0.3s",
-                    }}
-                  />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
     </div>
   );
 }
