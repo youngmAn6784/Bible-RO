@@ -243,26 +243,97 @@ function StudentDashboard() {
   );
 }
 
+function StackedBar({ segments, height = 20 }: { segments: { percent: number; color: string; label: string }[]; height?: number }) {
+  return (
+    <div style={{ display: "flex", height, borderRadius: height / 2, overflow: "hidden", background: Colors.light.border }}>
+      {segments.map((seg, i) => (
+        seg.percent > 0 ? (
+          <div
+            key={i}
+            style={{
+              width: `${seg.percent}%`,
+              background: seg.color,
+              transition: "width 0.6s ease",
+              minWidth: seg.percent > 0 ? 2 : 0,
+            }}
+          />
+        ) : null
+      ))}
+    </div>
+  );
+}
+
 function AdminTeacherDashboard() {
   const navigate = useNavigate();
-  const { user, classes, plans, allUsers, progressLogs, getMonthlyProgress } = useApp();
+  const { user, classes, plans, allUsers, allProgressLogs } = useApp();
   const now = new Date();
   const month = now.getMonth() + 1;
+  const year = now.getFullYear();
   const ym = getYearMonth(now);
+  const todayStr = `${year}-${String(month).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 
   const isAdmin = user?.role === "admin";
-  const students = allUsers.filter((u) => u.role === "student");
+  const myClassId = user?.classId || "";
+  const myClass = classes.find((c) => c.id === myClassId);
+  const classStudents = isAdmin
+    ? allUsers.filter((u) => u.role === "student")
+    : allUsers.filter((u) => u.role === "student" && u.classId === myClassId);
+  const studentCount = classStudents.length;
+  const studentIds = new Set(classStudents.map((s) => s.id));
+
   const monthPlans = plans.filter((p) => p.yearMonth === ym);
   const uniquePlanDates = new Set(monthPlans.map((p) => p.date));
 
   const difficulties: Difficulty[] = ["high", "medium", "low"];
-  const diffCounts = difficulties.map((d) => monthPlans.filter((p) => p.difficulty === d).length);
-  const totalPlans = monthPlans.length;
+  const INCOMPLETE_COLOR = "#CBD5E1";
 
-  const classesWithMembers = classes.map((c) => ({
-    ...c,
-    memberCount: students.filter((u) => u.classId === c.id).length,
-  }));
+  function computeStats(dateFilter: (date: string) => boolean) {
+    const relevantDates = Array.from(uniquePlanDates).filter(dateFilter);
+    if (relevantDates.length === 0 || studentCount === 0) {
+      return { high: 0, medium: 0, low: 0, incomplete: 0, total: 0 };
+    }
+
+    let highCount = 0, mediumCount = 0, lowCount = 0;
+    const totalSlots = relevantDates.length * studentCount;
+
+    for (const studentId of studentIds) {
+      for (const date of relevantDates) {
+        let completedDiff: string | null = null;
+        for (const log of allProgressLogs) {
+          if (log.userId === studentId && log.date === date && log.completed) {
+            completedDiff = log.difficulty;
+            break;
+          }
+        }
+        if (completedDiff === "high") highCount++;
+        else if (completedDiff === "medium") mediumCount++;
+        else if (completedDiff === "low") lowCount++;
+      }
+    }
+
+    return {
+      high: totalSlots > 0 ? Math.round((highCount / totalSlots) * 100) : 0,
+      medium: totalSlots > 0 ? Math.round((mediumCount / totalSlots) * 100) : 0,
+      low: totalSlots > 0 ? Math.round((lowCount / totalSlots) * 100) : 0,
+      incomplete: totalSlots > 0 ? Math.round(((totalSlots - highCount - mediumCount - lowCount) / totalSlots) * 100) : 0,
+      total: totalSlots,
+    };
+  }
+
+  const todayStats = computeStats((d) => d === todayStr);
+  const cumulativeStats = computeStats((d) => d <= todayStr);
+
+  function makeSegments(stats: ReturnType<typeof computeStats>) {
+    return [
+      { percent: stats.high, color: DIFFICULTY_COLORS.high.accent, label: DIFFICULTY_LABELS.high },
+      { percent: stats.medium, color: DIFFICULTY_COLORS.medium.accent, label: DIFFICULTY_LABELS.medium },
+      { percent: stats.low, color: DIFFICULTY_COLORS.low.accent, label: DIFFICULTY_LABELS.low },
+      { percent: stats.incomplete, color: INCOMPLETE_COLOR, label: "미완료" },
+    ];
+  }
+
+  const todaySegments = makeSegments(todayStats);
+  const cumulativeSegments = makeSegments(cumulativeStats);
 
   return (
     <div style={{ fontFamily: FONT, padding: 16, maxWidth: 480, margin: "0 auto" }}>
@@ -278,8 +349,10 @@ function AdminTeacherDashboard() {
           }}>
             <User size={18} color={Colors.light.tint} />
           </div>
-          <div style={{ fontSize: 22, fontWeight: 800, color: Colors.light.tint }}>{students.length}</div>
-          <div style={{ fontSize: 12, color: Colors.light.textSecondary }}>학생 수</div>
+          <div style={{ fontSize: 22, fontWeight: 800, color: Colors.light.tint }}>{studentCount}</div>
+          <div style={{ fontSize: 12, color: Colors.light.textSecondary }}>
+            {isAdmin ? "전체 학생" : myClass ? `${myClass.name} 학생` : "학생 수"}
+          </div>
         </div>
         <div style={{ ...CARD_STYLE, flex: 1, marginBottom: 0, textAlign: "center" }}>
           <div style={{
@@ -306,56 +379,37 @@ function AdminTeacherDashboard() {
       </div>
 
       <div style={CARD_STYLE}>
-        <div style={{ fontSize: 15, fontWeight: 600, color: Colors.light.text, marginBottom: 14 }}>난이도별 계획</div>
-        {difficulties.map((d, i) => {
-          const count = diffCounts[i];
-          const percent = totalPlans > 0 ? Math.round((count / totalPlans) * 100) : 0;
-          return (
-            <div key={d} style={{ marginBottom: i < 2 ? 14 : 0 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <span style={{
-                    display: "inline-block", width: 10, height: 10, borderRadius: 5,
-                    background: DIFFICULTY_COLORS[d].accent,
-                  }} />
-                  <span style={{ fontSize: 14, fontWeight: 500, color: Colors.light.text }}>
-                    {DIFFICULTY_LABELS[d]}
-                  </span>
-                </div>
-                <span style={{ fontSize: 13, color: Colors.light.textSecondary }}>
-                  {count}개 ({percent}%)
-                </span>
-              </div>
-              <AnimatedBar percent={percent} color={DIFFICULTY_COLORS[d].accent} delay={200 + i * 150} />
-            </div>
-          );
-        })}
-      </div>
+        <div style={{ fontSize: 15, fontWeight: 600, color: Colors.light.text, marginBottom: 18 }}>우리반 현황</div>
 
-      <div style={CARD_STYLE}>
-        <div style={{ fontSize: 15, fontWeight: 600, color: Colors.light.text, marginBottom: 14 }}>반별 학생</div>
-        {classesWithMembers.map((c) => (
-          <div key={c.id} style={{
-            display: "flex", justifyContent: "space-between", alignItems: "center",
-            padding: "10px 0", borderBottom: `1px solid ${Colors.light.border}`,
-          }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <div style={{
-                width: 32, height: 32, borderRadius: 10, background: Colors.light.tintLight,
-                display: "flex", alignItems: "center", justifyContent: "center",
-              }}>
-                <Users size={14} color={Colors.light.tint} />
+        <div style={{ marginBottom: 20 }}>
+          <div style={{ fontSize: 13, fontWeight: 600, color: Colors.light.textSecondary, marginBottom: 8 }}>
+            오늘 ({now.getDate()}일)
+          </div>
+          <StackedBar segments={todaySegments} height={24} />
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 8 }}>
+            {todaySegments.map((seg, i) => (
+              <div key={i} style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                <span style={{ width: 8, height: 8, borderRadius: 4, background: seg.color, display: "inline-block" }} />
+                <span style={{ fontSize: 12, color: Colors.light.textSecondary }}>{seg.label} {seg.percent}%</span>
               </div>
-              <span style={{ fontSize: 14, fontWeight: 500, color: Colors.light.text }}>{c.name}</span>
-            </div>
-            <span style={{ fontSize: 13, color: Colors.light.textSecondary }}>{c.memberCount}명</span>
+            ))}
           </div>
-        ))}
-        {classesWithMembers.length === 0 && (
-          <div style={{ fontSize: 13, color: Colors.light.textSecondary, textAlign: "center", padding: 16 }}>
-            등록된 반이 없습니다
+        </div>
+
+        <div>
+          <div style={{ fontSize: 13, fontWeight: 600, color: Colors.light.textSecondary, marginBottom: 8 }}>
+            이달 누적 (~{now.getDate()}일)
           </div>
-        )}
+          <StackedBar segments={cumulativeSegments} height={24} />
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 8 }}>
+            {cumulativeSegments.map((seg, i) => (
+              <div key={i} style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                <span style={{ width: 8, height: 8, borderRadius: 4, background: seg.color, display: "inline-block" }} />
+                <span style={{ fontSize: 12, color: Colors.light.textSecondary }}>{seg.label} {seg.percent}%</span>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
 
       <button

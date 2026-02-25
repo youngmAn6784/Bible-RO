@@ -178,6 +178,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/progress/all", async (_req, res) => {
+    try {
+      const logs = await db.select().from(progressLogs);
+      res.json(logs);
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
   app.get("/api/progress/:userId", async (req, res) => {
     try {
       const { userId } = req.params;
@@ -214,15 +223,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         await db.insert(progressLogs).values({ userId, date, difficulty, completed });
       }
       res.json({ success: true });
-    } catch (e: any) {
-      res.status(500).json({ error: e.message });
-    }
-  });
-
-  app.get("/api/progress/all", async (_req, res) => {
-    try {
-      const logs = await db.select().from(progressLogs);
-      res.json(logs);
     } catch (e: any) {
       res.status(500).json({ error: e.message });
     }

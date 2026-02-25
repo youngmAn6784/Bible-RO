@@ -23,6 +23,7 @@ interface AppContextValue {
   plans: ReadingPlan[];
   progressLogs: Record<string, ProgressLog>;
   allUsers: UserProfile[];
+  allProgressLogs: { userId: string; date: string; difficulty: string; completed: boolean }[];
   isLoading: boolean;
   setupUser: (name: string, role: UserRole, classId: string, personalId: string) => Promise<void>;
   loginUser: (personalId: string, name: string) => Promise<void>;
@@ -51,18 +52,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [plans, setPlans] = useState<ReadingPlan[]>([]);
   const [progressLogs, setProgressLogs] = useState<Record<string, ProgressLog>>({});
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
+  const [allProgressLogs, setAllProgressLogs] = useState<{ userId: string; date: string; difficulty: string; completed: boolean }[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   const loadServerData = useCallback(async (currentUser: UserProfile | null) => {
     try {
-      const [c, p, au] = await Promise.all([
+      const [c, p, au, ap] = await Promise.all([
         api.apiGetClasses(),
         api.apiGetPlans(),
         api.apiGetUsers(),
+        api.apiGetAllProgress(),
       ]);
       setClasses(c);
       setPlans(p);
       setAllUsers(au);
+      setAllProgressLogs(ap);
 
       if (currentUser) {
         const logs = await api.apiGetProgress(currentUser.id);
@@ -230,13 +234,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(
     () => ({
-      user, classes, plans, progressLogs, allUsers, isLoading,
+      user, classes, plans, progressLogs, allUsers, allProgressLogs, isLoading,
       setupUser, loginUser, updateUser, addClass, deleteClass,
       addReadingPlan, deleteReadingPlan, savePlans, toggleProgress,
       getPlanForDate, getPlansForDate, getMonthlyProgress, getStreak,
       deleteAccount, deleteUser, logout, refreshData: loadData,
     }),
-    [user, classes, plans, progressLogs, allUsers, isLoading, setupUser, loginUser, updateUser, addClass, deleteClass, addReadingPlan, deleteReadingPlan, savePlans, toggleProgress, getPlanForDate, getPlansForDate, getMonthlyProgress, getStreak, deleteAccount, deleteUser, logout, loadData],
+    [user, classes, plans, progressLogs, allUsers, allProgressLogs, isLoading, setupUser, loginUser, updateUser, addClass, deleteClass, addReadingPlan, deleteReadingPlan, savePlans, toggleProgress, getPlanForDate, getPlansForDate, getMonthlyProgress, getStreak, deleteAccount, deleteUser, logout, loadData],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

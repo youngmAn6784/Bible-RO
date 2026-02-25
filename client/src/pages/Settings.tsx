@@ -82,38 +82,6 @@ export default function Settings() {
         </div>
       </div>
 
-      {user.role === "teacher" && (
-        <div style={cardStyle}>
-          <h2 style={{ fontSize: 16, fontWeight: 700, color: c.text, margin: "0 0 12px 0" }}>반 선택</h2>
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            {classes.map((cl) => {
-              const isActive = cl.id === user.classId;
-              return (
-                <div
-                  key={cl.id}
-                  onClick={() => {
-                    if (!isActive) setPendingClassId(cl.id);
-                  }}
-                  style={{
-                    padding: "12px 16px",
-                    borderRadius: 12,
-                    border: `1.5px solid ${isActive ? c.tint : c.border}`,
-                    background: isActive ? c.tintLight : c.card,
-                    cursor: isActive ? "default" : "pointer",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    transition: "all 0.15s ease",
-                  }}
-                >
-                  <span style={{ fontSize: 15, fontWeight: isActive ? 600 : 400, color: isActive ? c.tint : c.text }}>{cl.name}</span>
-                  {isActive && <span style={{ fontSize: 12, color: c.tint, fontWeight: 600 }}>현재</span>}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
 
       {user.role === "admin" && (
         <div style={cardStyle}>

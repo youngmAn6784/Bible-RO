@@ -95,5 +95,6 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
+- **2026-02-25**: Admin/Teacher dashboard redesigned: "우리반 현황" section shows stacked bar charts for today's and cumulative difficulty completion ratios (상/중/하/미완료). Removed "반별 학생" section. Student count shows class-specific count (or all students for admin). Students and teachers can no longer change their class. Students/teachers can delete their own accounts; admin can delete student/teacher accounts from TeacherProgress page. Admin registration removed from signup — only SHIN12/관리자 account has admin access.
 - **2026-02-24**: Migrated frontend from Expo/React Native to React + Vite web application. Replaced expo-router with react-router-dom, AsyncStorage with localStorage, @expo/vector-icons with lucide-react. Integrated Vite dev server as Express middleware so everything runs on port 5000. All pages converted to inline CSS-in-JS with mobile-first design (max-width 480px). Removed all React Native dependencies from frontend code.
 - **2026-02-24**: Migrated all data storage from client-side AsyncStorage to server-side PostgreSQL. Added full REST API for auth, users, classes, plans, and progress. Added login/register choice screen with separate flows for new and existing users.
