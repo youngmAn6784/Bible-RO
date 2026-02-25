@@ -1,59 +1,81 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ChevronLeft, BarChart3, Users, User, Trash2 } from "lucide-react";
+import { ChevronLeft, Users, User, Trash2 } from "lucide-react";
 import Colors from "../lib/colors";
 import { useApp } from "../contexts/AppContext";
-import { DIFFICULTY_LABELS, DIFFICULTY_COLORS, type Difficulty, getYearMonth, progressKey } from "../lib/bible-data";
+import { DIFFICULTY_LABELS, DIFFICULTY_COLORS, type Difficulty, getYearMonth } from "../lib/bible-data";
 
-const difficulties: Difficulty[] = ["high", "medium", "low"];
+const INCOMPLETE_COLOR = "#CBD5E1";
 
-function getStudentProgress(
-  studentId: string,
-  plans: { date: string; difficulty: Difficulty; yearMonth: string }[],
-  progressLogs: Record<string, { completed: boolean }>,
-  yearMonth: string,
-  difficulty: Difficulty,
-) {
-  const monthPlans = plans.filter((p) => p.yearMonth === yearMonth && p.difficulty === difficulty);
-  const total = monthPlans.length;
-  const completed = monthPlans.filter((p) => {
-    const key = progressKey(p.date, difficulty);
-    return progressLogs[key]?.completed;
-  }).length;
-  const percent = total > 0 ? Math.round((completed / total) * 100) : 0;
-  return { total, completed, percent };
+function StackedBar({ segments, height = 16 }: { segments: { percent: number; color: string }[]; height?: number }) {
+  return (
+    <div style={{ display: "flex", height, borderRadius: height / 2, overflow: "hidden", background: Colors.light.border }}>
+      {segments.map((seg, i) =>
+        seg.percent > 0 ? (
+          <div
+            key={i}
+            style={{
+              width: `${seg.percent}%`,
+              background: seg.color,
+              transition: "width 0.6s ease",
+              minWidth: seg.percent > 0 ? 2 : 0,
+            }}
+          />
+        ) : null,
+      )}
+    </div>
+  );
 }
 
 export default function TeacherProgress() {
   const navigate = useNavigate();
-  const { user, allUsers, classes, plans, progressLogs, deleteUser } = useApp();
+  const { user, allUsers, classes, plans, allProgressLogs, deleteUser } = useApp();
+
+  const isAdmin = user?.role === "admin";
   const [selectedClassId, setSelectedClassId] = useState(user?.classId || "");
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
 
-  const currentMonth = new Date().getMonth() + 1;
-  const yearMonth = getYearMonth(new Date());
+  const now = new Date();
+  const currentMonth = now.getMonth() + 1;
+  const yearMonth = getYearMonth(now);
 
-  const selectedClass = classes.find((c) => c.id === selectedClassId);
+  const effectiveClassId = isAdmin ? selectedClassId : (user?.classId || "");
+  const selectedClass = classes.find((c) => c.id === effectiveClassId);
   const studentsInClass = allUsers.filter(
-    (u) => u.classId === selectedClassId && u.role === "student",
+    (u) => u.classId === effectiveClassId && u.role === "student",
   );
 
-  const overviewStats = difficulties.map((diff) => {
-    const monthPlans = plans.filter((p) => p.yearMonth === yearMonth && p.difficulty === diff);
-    const total = monthPlans.length;
-    let completed = 0;
-    studentsInClass.forEach((student) => {
-      monthPlans.forEach((p) => {
-        const key = progressKey(p.date, diff);
-        if (progressLogs[key]?.completed) {
-          completed++;
+  const monthPlans = plans.filter((p) => p.yearMonth === yearMonth);
+  const uniquePlanDates = new Set(monthPlans.map((p) => p.date));
+  const totalDays = uniquePlanDates.size;
+
+  function getStudentStackedStats(studentId: string) {
+    if (totalDays === 0) return { high: 0, medium: 0, low: 0, incomplete: 100, completedDays: 0, totalDays: 0 };
+
+    let highCount = 0, mediumCount = 0, lowCount = 0;
+    for (const date of uniquePlanDates) {
+      let completedDiff: string | null = null;
+      for (const log of allProgressLogs) {
+        if (log.userId === studentId && log.date === date && log.completed) {
+          completedDiff = log.difficulty;
+          break;
         }
-      });
-    });
-    const maxCompleted = total * (studentsInClass.length || 1);
-    const percent = maxCompleted > 0 ? Math.round((completed / maxCompleted) * 100) : 0;
-    return { difficulty: diff, total, completed, percent };
-  });
+      }
+      if (completedDiff === "high") highCount++;
+      else if (completedDiff === "medium") mediumCount++;
+      else if (completedDiff === "low") lowCount++;
+    }
+
+    const completedDays = highCount + mediumCount + lowCount;
+    return {
+      high: totalDays > 0 ? Math.round((highCount / totalDays) * 100) : 0,
+      medium: totalDays > 0 ? Math.round((mediumCount / totalDays) * 100) : 0,
+      low: totalDays > 0 ? Math.round((lowCount / totalDays) * 100) : 0,
+      incomplete: totalDays > 0 ? Math.round(((totalDays - completedDays) / totalDays) * 100) : 0,
+      completedDays,
+      totalDays,
+    };
+  }
 
   return (
     <div style={styles.container}>
@@ -66,63 +88,44 @@ export default function TeacherProgress() {
       </div>
 
       <div style={styles.content}>
-        <div style={styles.classSelector}>
-          {classes.map((cls) => (
-            <button
-              key={cls.id}
-              style={{
-                ...styles.classChip,
-                ...(selectedClassId === cls.id ? styles.classChipSelected : {}),
-              }}
-              onClick={() => setSelectedClassId(cls.id)}
-            >
-              {cls.name}
-            </button>
-          ))}
-        </div>
-
-        {selectedClass && (
-          <div style={styles.overviewCard}>
-            <div style={styles.overviewHeader}>
-              <BarChart3 size={20} color={Colors.light.tint} />
-              <span style={styles.overviewTitle}>
-                {selectedClass.name} - {currentMonth}월 현황
-              </span>
-            </div>
-            <div style={styles.overviewBody}>
-              {overviewStats.map(({ difficulty, total, completed, percent }) => (
-                <div key={difficulty} style={styles.overviewRow}>
-                  <span
-                    style={{
-                      ...styles.diffBadge,
-                      backgroundColor: DIFFICULTY_COLORS[difficulty].bg,
-                      color: DIFFICULTY_COLORS[difficulty].text,
-                    }}
-                  >
-                    {DIFFICULTY_LABELS[difficulty]}
-                  </span>
-                  <div style={styles.progressBarContainer}>
-                    <div
-                      style={{
-                        ...styles.progressBarFill,
-                        width: `${percent}%`,
-                        backgroundColor: DIFFICULTY_COLORS[difficulty].accent,
-                      }}
-                    />
-                  </div>
-                  <span style={styles.overviewStat}>
-                    {completed}/{total}
-                  </span>
-                  <span style={styles.overviewPercent}>{percent}%</span>
-                </div>
-              ))}
-            </div>
+        {isAdmin && (
+          <div style={styles.classSelector}>
+            {classes.map((cls) => (
+              <button
+                key={cls.id}
+                style={{
+                  ...styles.classChip,
+                  ...(selectedClassId === cls.id ? styles.classChipSelected : {}),
+                }}
+                onClick={() => setSelectedClassId(cls.id)}
+              >
+                {cls.name}
+              </button>
+            ))}
           </div>
         )}
 
-        <div style={styles.sectionHeader}>
-          <Users size={18} color={Colors.light.tint} />
-          <span style={styles.sectionTitle}>{studentsInClass.length}명</span>
+        {selectedClass && (
+          <div style={styles.sectionHeader}>
+            <Users size={18} color={Colors.light.tint} />
+            <span style={styles.sectionTitle}>
+              {selectedClass.name} · {studentsInClass.length}명
+            </span>
+          </div>
+        )}
+
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 14 }}>
+          {[
+            { label: DIFFICULTY_LABELS.high, color: DIFFICULTY_COLORS.high.accent },
+            { label: DIFFICULTY_LABELS.medium, color: DIFFICULTY_COLORS.medium.accent },
+            { label: DIFFICULTY_LABELS.low, color: DIFFICULTY_COLORS.low.accent },
+            { label: "미완료", color: INCOMPLETE_COLOR },
+          ].map((item) => (
+            <div key={item.label} style={{ display: "flex", alignItems: "center", gap: 4 }}>
+              <span style={{ width: 8, height: 8, borderRadius: 4, background: item.color, display: "inline-block" }} />
+              <span style={{ fontSize: 12, color: Colors.light.textSecondary }}>{item.label}</span>
+            </div>
+          ))}
         </div>
 
         {studentsInClass.length === 0 ? (
@@ -132,67 +135,49 @@ export default function TeacherProgress() {
           </div>
         ) : (
           <div style={styles.studentList}>
-            {studentsInClass.map((student) => (
-              <div key={student.id} style={styles.studentCard}>
-                <div style={styles.studentHeader}>
-                  <div style={styles.avatarCircle}>
-                    <User size={20} color={Colors.light.tint} />
+            {studentsInClass.map((student) => {
+              const stats = getStudentStackedStats(student.id);
+              const segments = [
+                { percent: stats.high, color: DIFFICULTY_COLORS.high.accent },
+                { percent: stats.medium, color: DIFFICULTY_COLORS.medium.accent },
+                { percent: stats.low, color: DIFFICULTY_COLORS.low.accent },
+                { percent: stats.incomplete, color: INCOMPLETE_COLOR },
+              ];
+              return (
+                <div key={student.id} style={styles.studentCard}>
+                  <div style={styles.studentHeader}>
+                    <div style={styles.avatarCircle}>
+                      <User size={20} color={Colors.light.tint} />
+                    </div>
+                    <span style={styles.studentName}>{student.name}</span>
+                    <span style={styles.personalIdBadge}>#{student.personalId}</span>
+                    {isAdmin && (
+                      <button
+                        onClick={() => setDeleteTargetId(student.id)}
+                        style={{ background: "none", border: "none", cursor: "pointer", padding: 6, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", marginLeft: 4 }}
+                      >
+                        <Trash2 size={16} color={Colors.light.danger} />
+                      </button>
+                    )}
                   </div>
-                  <span style={styles.studentName}>{student.name}</span>
-                  <span style={styles.personalIdBadge}>#{student.personalId}</span>
-                  {user?.role === "admin" && (
-                    <button
-                      onClick={() => setDeleteTargetId(student.id)}
-                      style={{ background: "none", border: "none", cursor: "pointer", padding: 6, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", marginLeft: 4 }}
-                    >
-                      <Trash2 size={16} color={Colors.light.danger} />
-                    </button>
-                  )}
+                  <StackedBar segments={segments} height={14} />
+                  <div style={{ display: "flex", justifyContent: "space-between", marginTop: 6 }}>
+                    <span style={{ fontSize: 12, color: Colors.light.textSecondary }}>
+                      완료 {stats.completedDays}/{stats.totalDays}일
+                    </span>
+                    <span style={{ fontSize: 12, fontWeight: 600, color: Colors.light.tint }}>
+                      {stats.totalDays > 0 ? Math.round((stats.completedDays / stats.totalDays) * 100) : 0}%
+                    </span>
+                  </div>
                 </div>
-                <div style={styles.studentBody}>
-                  {difficulties.map((diff) => {
-                    const progress = getStudentProgress(
-                      student.id,
-                      plans,
-                      progressLogs,
-                      yearMonth,
-                      diff,
-                    );
-                    return (
-                      <div key={diff} style={styles.studentRow}>
-                        <span
-                          style={{
-                            ...styles.diffBadgeSmall,
-                            backgroundColor: DIFFICULTY_COLORS[diff].bg,
-                            color: DIFFICULTY_COLORS[diff].text,
-                          }}
-                        >
-                          {DIFFICULTY_LABELS[diff]}
-                        </span>
-                        <span style={styles.studentStat}>
-                          {progress.completed}/{progress.total}
-                        </span>
-                        <div style={styles.studentProgressBarContainer}>
-                          <div
-                            style={{
-                              ...styles.progressBarFill,
-                              width: `${progress.percent}%`,
-                              backgroundColor: DIFFICULTY_COLORS[diff].accent,
-                            }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
 
-        {user?.role === "admin" && (() => {
+        {isAdmin && (() => {
           const teachersInClass = allUsers.filter(
-            (u) => u.classId === selectedClassId && u.role === "teacher",
+            (u) => u.classId === effectiveClassId && u.role === "teacher",
           );
           if (teachersInClass.length === 0) return null;
           return (
@@ -204,7 +189,7 @@ export default function TeacherProgress() {
               <div style={styles.studentList}>
                 {teachersInClass.map((teacher) => (
                   <div key={teacher.id} style={styles.studentCard}>
-                    <div style={styles.studentHeader}>
+                    <div style={{ ...styles.studentHeader, marginBottom: 0 }}>
                       <div style={{ ...styles.avatarCircle, backgroundColor: Colors.light.accentLight }}>
                         <User size={20} color={Colors.light.accent} />
                       </div>
@@ -328,69 +313,6 @@ const styles: Record<string, React.CSSProperties> = {
     color: Colors.light.tint,
     fontWeight: 600,
   },
-  overviewCard: {
-    backgroundColor: Colors.light.card,
-    borderRadius: 16,
-    padding: 20,
-    marginBottom: 20,
-    boxShadow: "0 1px 3px rgba(0,0,0,0.06)",
-    border: `1px solid ${Colors.light.border}`,
-  },
-  overviewHeader: {
-    display: "flex",
-    alignItems: "center",
-    gap: 8,
-    marginBottom: 16,
-  },
-  overviewTitle: {
-    fontSize: 16,
-    fontWeight: 700,
-    color: Colors.light.text,
-  },
-  overviewBody: {
-    display: "flex",
-    flexDirection: "column" as const,
-    gap: 12,
-  },
-  overviewRow: {
-    display: "flex",
-    alignItems: "center",
-    gap: 10,
-  },
-  diffBadge: {
-    padding: "4px 10px",
-    borderRadius: 8,
-    fontSize: 13,
-    fontWeight: 600,
-    minWidth: 32,
-    textAlign: "center" as const,
-  },
-  progressBarContainer: {
-    flex: 1,
-    height: 8,
-    backgroundColor: Colors.light.border,
-    borderRadius: 4,
-    overflow: "hidden" as const,
-  },
-  progressBarFill: {
-    height: "100%",
-    borderRadius: 4,
-    transition: "width 0.3s ease",
-  },
-  overviewStat: {
-    fontSize: 13,
-    fontWeight: 600,
-    color: Colors.light.text,
-    minWidth: 40,
-    textAlign: "right" as const,
-  },
-  overviewPercent: {
-    fontSize: 13,
-    fontWeight: 600,
-    color: Colors.light.tint,
-    minWidth: 36,
-    textAlign: "right" as const,
-  },
   sectionHeader: {
     display: "flex",
     alignItems: "center",
@@ -431,7 +353,7 @@ const styles: Record<string, React.CSSProperties> = {
     display: "flex",
     alignItems: "center",
     gap: 10,
-    marginBottom: 14,
+    marginBottom: 12,
   },
   avatarCircle: {
     width: 36,
@@ -456,37 +378,5 @@ const styles: Record<string, React.CSSProperties> = {
     backgroundColor: Colors.light.accentLight,
     padding: "3px 8px",
     borderRadius: 6,
-  },
-  studentBody: {
-    display: "flex",
-    flexDirection: "column" as const,
-    gap: 8,
-  },
-  studentRow: {
-    display: "flex",
-    alignItems: "center",
-    gap: 8,
-  },
-  diffBadgeSmall: {
-    padding: "2px 8px",
-    borderRadius: 6,
-    fontSize: 12,
-    fontWeight: 600,
-    minWidth: 28,
-    textAlign: "center" as const,
-  },
-  studentStat: {
-    fontSize: 12,
-    fontWeight: 500,
-    color: Colors.light.textSecondary,
-    minWidth: 36,
-    textAlign: "right" as const,
-  },
-  studentProgressBarContainer: {
-    flex: 1,
-    height: 6,
-    backgroundColor: Colors.light.border,
-    borderRadius: 3,
-    overflow: "hidden" as const,
   },
 };
