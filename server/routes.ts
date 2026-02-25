@@ -2,15 +2,35 @@ import type { Express } from "express";
 import { createServer, type Server } from "node:http";
 import { db } from "./db";
 import { users, classes, readingPlans, progressLogs } from "@shared/schema";
-import { eq, and } from "drizzle-orm";
+import { eq, and, ne } from "drizzle-orm";
+
+const ADMIN_PERSONAL_ID = "SHIN12";
+const ADMIN_NAME = "관리자";
+
+async function ensureAdminAccount() {
+  const existing = await db.select().from(users).where(eq(users.personalId, ADMIN_PERSONAL_ID));
+  if (existing.length === 0) {
+    await db.insert(users).values({ personalId: ADMIN_PERSONAL_ID, name: ADMIN_NAME, role: "admin", classId: "" });
+  } else if (existing[0].role !== "admin" || existing[0].name !== ADMIN_NAME) {
+    await db.update(users).set({ role: "admin", name: ADMIN_NAME }).where(eq(users.personalId, ADMIN_PERSONAL_ID));
+  }
+  await db.delete(users).where(
+    and(eq(users.role, "admin"), ne(users.personalId, ADMIN_PERSONAL_ID))
+  );
+}
 
 export async function registerRoutes(app: Express): Promise<Server> {
+
+  await ensureAdminAccount();
 
   app.post("/api/auth/register", async (req, res) => {
     try {
       const { personalId, name, role, classId } = req.body;
       if (!personalId || !name || !role) {
         return res.status(400).json({ error: "필수 정보가 누락되었습니다" });
+      }
+      if (role === "admin") {
+        return res.status(403).json({ error: "관리자 계정은 직접 등록할 수 없습니다" });
       }
       const existing = await db.select().from(users).where(eq(users.personalId, personalId));
       if (existing.length > 0) {

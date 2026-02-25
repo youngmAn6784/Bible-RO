@@ -175,8 +175,8 @@ export default function Settings() {
         <div style={overlayStyle} onClick={() => setShowLogoutModal(false)}>
           <div style={modalCardStyle} onClick={(e) => e.stopPropagation()}>
             <h3 style={{ fontSize: 18, fontWeight: 700, color: c.text, margin: "0 0 12px 0" }}>로그아웃</h3>
-            <p style={{ fontSize: 14, color: c.textSecondary, margin: "0 0 24px 0", lineHeight: 1.6, whiteSpace: "pre-line" }}>
-              {"모든 데이터가 초기화됩니다.\n계속하시겠습니까?"}
+            <p style={{ fontSize: 14, color: c.textSecondary, margin: "0 0 24px 0", lineHeight: 1.6 }}>
+              로그아웃 하시겠습니까?
             </p>
             <div style={{ display: "flex", gap: 10 }}>
               <button

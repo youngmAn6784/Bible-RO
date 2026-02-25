@@ -8,7 +8,6 @@ import type { UserRole } from "../lib/bible-data";
 const ROLES: { key: UserRole; label: string; desc: string }[] = [
   { key: "student", label: "학생", desc: "매일 할당된 범위를 읽고 체크합니다" },
   { key: "teacher", label: "교사", desc: "반 학생들의 읽기 현황을 확인합니다" },
-  { key: "admin", label: "관리자", desc: "읽기 계획을 설정하고 전체를 관리합니다" },
 ];
 
 const FONT = "'Noto Sans KR', sans-serif";
@@ -81,11 +80,7 @@ export default function Setup() {
       }
       setStep(1);
     } else if (step === 1) {
-      if (role === "admin") {
-        handleRegisterSubmit("admin", "");
-      } else {
-        setStep(2);
-      }
+      setStep(2);
     }
   };
 
@@ -463,7 +458,7 @@ export default function Setup() {
     },
   };
 
-  const totalSteps = role === "admin" ? 2 : 3;
+  const totalSteps = 3;
 
   const renderChoice = () => (
     <div style={styles.choiceContainer}>
@@ -665,8 +660,8 @@ export default function Setup() {
           style={styles.primaryButton}
           onClick={handleRegisterNext}
         >
-          {role === "admin" ? "완료" : "다음"}
-          {role === "admin" ? <Check size={18} /> : <ChevronRight size={18} />}
+          다음
+          <ChevronRight size={18} />
         </button>
       </div>
     </div>
