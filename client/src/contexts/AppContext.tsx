@@ -37,6 +37,8 @@ interface AppContextValue {
   getPlansForDate: (date: string) => { high: ReadingPlan | null; medium: ReadingPlan | null; low: ReadingPlan | null };
   getMonthlyProgress: (difficulty: Difficulty) => { total: number; completed: number; percent: number };
   getStreak: () => number;
+  deleteAccount: () => Promise<void>;
+  deleteUser: (id: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshData: () => Promise<void>;
 }
@@ -207,6 +209,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return streak;
   }, [plans, progressLogs]);
 
+  const deleteAccount = useCallback(async () => {
+    if (!user) return;
+    await api.apiDeleteUser(user.id);
+    localStorage.removeItem(LOCAL_KEYS.USER_PROFILE);
+    setUser(null);
+    setProgressLogs({});
+  }, [user]);
+
+  const deleteUser = useCallback(async (id: string) => {
+    await api.apiDeleteUser(id);
+    setAllUsers((prev) => prev.filter((u) => u.id !== id));
+  }, []);
+
   const logout = useCallback(async () => {
     localStorage.removeItem(LOCAL_KEYS.USER_PROFILE);
     setUser(null);
@@ -219,9 +234,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setupUser, loginUser, updateUser, addClass, deleteClass,
       addReadingPlan, deleteReadingPlan, savePlans, toggleProgress,
       getPlanForDate, getPlansForDate, getMonthlyProgress, getStreak,
-      logout, refreshData: loadData,
+      deleteAccount, deleteUser, logout, refreshData: loadData,
     }),
-    [user, classes, plans, progressLogs, allUsers, isLoading, setupUser, loginUser, updateUser, addClass, deleteClass, addReadingPlan, deleteReadingPlan, savePlans, toggleProgress, getPlanForDate, getPlansForDate, getMonthlyProgress, getStreak, logout, loadData],
+    [user, classes, plans, progressLogs, allUsers, isLoading, setupUser, loginUser, updateUser, addClass, deleteClass, addReadingPlan, deleteReadingPlan, savePlans, toggleProgress, getPlanForDate, getPlansForDate, getMonthlyProgress, getStreak, deleteAccount, deleteUser, logout, loadData],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ChevronRight, LogOut, User, GraduationCap, Shield, Users, BarChart3, Calendar } from "lucide-react";
+import { ChevronRight, LogOut, User, GraduationCap, Shield, Users, BarChart3, Calendar, Trash2 } from "lucide-react";
 import Colors from "../lib/colors";
 import { useApp } from "../contexts/AppContext";
 import { ROLE_LABELS } from "../lib/bible-data";
@@ -34,8 +34,9 @@ const modalCardStyle: React.CSSProperties = {
 
 export default function Settings() {
   const navigate = useNavigate();
-  const { user, classes, updateUser, logout } = useApp();
+  const { user, classes, updateUser, logout, deleteAccount } = useApp();
   const [showLogoutModal, setShowLogoutModal] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [pendingClassId, setPendingClassId] = useState<string | null>(null);
 
   if (!user) return null;
@@ -52,6 +53,11 @@ export default function Settings() {
 
   const handleLogout = async () => {
     await logout();
+    navigate("/setup");
+  };
+
+  const handleDeleteAccount = async () => {
+    await deleteAccount();
     navigate("/setup");
   };
 
@@ -76,7 +82,7 @@ export default function Settings() {
         </div>
       </div>
 
-      {user.role !== "admin" && (
+      {user.role === "teacher" && (
         <div style={cardStyle}>
           <h2 style={{ fontSize: 16, fontWeight: 700, color: c.text, margin: "0 0 12px 0" }}>반 선택</h2>
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -146,7 +152,7 @@ export default function Settings() {
         </div>
       )}
 
-      <div style={{ marginTop: 16 }}>
+      <div style={{ marginTop: 16, display: "flex", flexDirection: "column", gap: 10 }}>
         <button
           onClick={() => setShowLogoutModal(true)}
           style={{
@@ -169,6 +175,31 @@ export default function Settings() {
           <LogOut size={20} />
           로그아웃
         </button>
+
+        {user.role !== "admin" && (
+          <button
+            onClick={() => setShowDeleteModal(true)}
+            style={{
+              width: "100%",
+              padding: "14px",
+              borderRadius: 16,
+              border: `1px solid ${c.border}`,
+              background: c.card,
+              color: c.textSecondary,
+              fontSize: 14,
+              fontWeight: 600,
+              fontFamily: "'Noto Sans KR', sans-serif",
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 8,
+            }}
+          >
+            <Trash2 size={16} />
+            회원 탈퇴
+          </button>
+        )}
       </div>
 
       {showLogoutModal && (
@@ -190,6 +221,31 @@ export default function Settings() {
                 style={{ flex: 1, padding: "12px", borderRadius: 12, border: "none", background: c.danger, color: c.card, fontSize: 15, fontWeight: 600, fontFamily: "'Noto Sans KR', sans-serif", cursor: "pointer" }}
               >
                 로그아웃
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showDeleteModal && (
+        <div style={overlayStyle} onClick={() => setShowDeleteModal(false)}>
+          <div style={modalCardStyle} onClick={(e) => e.stopPropagation()}>
+            <h3 style={{ fontSize: 18, fontWeight: 700, color: c.danger, margin: "0 0 12px 0" }}>회원 탈퇴</h3>
+            <p style={{ fontSize: 14, color: c.textSecondary, margin: "0 0 24px 0", lineHeight: 1.6 }}>
+              계정과 모든 읽기 기록이 삭제됩니다. 이 작업은 되돌릴 수 없습니다. 정말 탈퇴하시겠습니까?
+            </p>
+            <div style={{ display: "flex", gap: 10 }}>
+              <button
+                onClick={() => setShowDeleteModal(false)}
+                style={{ flex: 1, padding: "12px", borderRadius: 12, border: `1px solid ${c.border}`, background: c.card, color: c.text, fontSize: 15, fontWeight: 600, fontFamily: "'Noto Sans KR', sans-serif", cursor: "pointer" }}
+              >
+                취소
+              </button>
+              <button
+                onClick={handleDeleteAccount}
+                style={{ flex: 1, padding: "12px", borderRadius: 12, border: "none", background: c.danger, color: c.card, fontSize: 15, fontWeight: 600, fontFamily: "'Noto Sans KR', sans-serif", cursor: "pointer" }}
+              >
+                탈퇴
               </button>
             </div>
           </div>

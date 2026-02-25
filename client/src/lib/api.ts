@@ -55,6 +55,10 @@ export async function apiUpdateUser(id: string, updates: Partial<UserProfile>): 
   return mapUser(data);
 }
 
+export async function apiDeleteUser(id: string): Promise<void> {
+  await request(`/api/users/${id}`, { method: "DELETE" });
+}
+
 export async function apiGetClasses(): Promise<BibleClass[]> {
   return request("/api/classes");
 }

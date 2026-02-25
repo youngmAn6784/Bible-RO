@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ChevronLeft, BarChart3, Users, User } from "lucide-react";
+import { ChevronLeft, BarChart3, Users, User, Trash2 } from "lucide-react";
 import Colors from "../lib/colors";
 import { useApp } from "../contexts/AppContext";
 import { DIFFICULTY_LABELS, DIFFICULTY_COLORS, type Difficulty, getYearMonth, progressKey } from "../lib/bible-data";
@@ -26,8 +26,9 @@ function getStudentProgress(
 
 export default function TeacherProgress() {
   const navigate = useNavigate();
-  const { user, allUsers, classes, plans, progressLogs } = useApp();
+  const { user, allUsers, classes, plans, progressLogs, deleteUser } = useApp();
   const [selectedClassId, setSelectedClassId] = useState(user?.classId || "");
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
 
   const currentMonth = new Date().getMonth() + 1;
   const yearMonth = getYearMonth(new Date());
@@ -139,6 +140,14 @@ export default function TeacherProgress() {
                   </div>
                   <span style={styles.studentName}>{student.name}</span>
                   <span style={styles.personalIdBadge}>#{student.personalId}</span>
+                  {user?.role === "admin" && (
+                    <button
+                      onClick={() => setDeleteTargetId(student.id)}
+                      style={{ background: "none", border: "none", cursor: "pointer", padding: 6, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", marginLeft: 4 }}
+                    >
+                      <Trash2 size={16} color={Colors.light.danger} />
+                    </button>
+                  )}
                 </div>
                 <div style={styles.studentBody}>
                   {difficulties.map((diff) => {
@@ -180,7 +189,79 @@ export default function TeacherProgress() {
             ))}
           </div>
         )}
+
+        {user?.role === "admin" && (() => {
+          const teachersInClass = allUsers.filter(
+            (u) => u.classId === selectedClassId && u.role === "teacher",
+          );
+          if (teachersInClass.length === 0) return null;
+          return (
+            <>
+              <div style={{ ...styles.sectionHeader, marginTop: 20 }}>
+                <Users size={18} color={Colors.light.accent} />
+                <span style={styles.sectionTitle}>교사 {teachersInClass.length}명</span>
+              </div>
+              <div style={styles.studentList}>
+                {teachersInClass.map((teacher) => (
+                  <div key={teacher.id} style={styles.studentCard}>
+                    <div style={styles.studentHeader}>
+                      <div style={{ ...styles.avatarCircle, backgroundColor: Colors.light.accentLight }}>
+                        <User size={20} color={Colors.light.accent} />
+                      </div>
+                      <span style={styles.studentName}>{teacher.name}</span>
+                      <span style={styles.personalIdBadge}>#{teacher.personalId}</span>
+                      <button
+                        onClick={() => setDeleteTargetId(teacher.id)}
+                        style={{ background: "none", border: "none", cursor: "pointer", padding: 6, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", marginLeft: 4 }}
+                      >
+                        <Trash2 size={16} color={Colors.light.danger} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
+          );
+        })()}
       </div>
+
+      {deleteTargetId && (() => {
+        const target = allUsers.find((u) => u.id === deleteTargetId);
+        if (!target) return null;
+        return (
+          <div
+            style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000 }}
+            onClick={() => setDeleteTargetId(null)}
+          >
+            <div
+              style={{ background: Colors.light.card, borderRadius: 20, padding: 28, width: "min(90vw, 340px)", fontFamily: "'Noto Sans KR', sans-serif" }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h3 style={{ fontSize: 18, fontWeight: 700, color: Colors.light.danger, margin: "0 0 12px 0" }}>계정 삭제</h3>
+              <p style={{ fontSize: 14, color: Colors.light.textSecondary, margin: "0 0 24px 0", lineHeight: 1.6 }}>
+                '{target.name}' ({target.personalId}) 계정을 삭제하시겠습니까? 이 사용자의 모든 읽기 기록도 함께 삭제됩니다.
+              </p>
+              <div style={{ display: "flex", gap: 10 }}>
+                <button
+                  onClick={() => setDeleteTargetId(null)}
+                  style={{ flex: 1, padding: "12px", borderRadius: 12, border: `1px solid ${Colors.light.border}`, background: Colors.light.card, color: Colors.light.text, fontSize: 15, fontWeight: 600, fontFamily: "'Noto Sans KR', sans-serif", cursor: "pointer" }}
+                >
+                  취소
+                </button>
+                <button
+                  onClick={async () => {
+                    await deleteUser(deleteTargetId);
+                    setDeleteTargetId(null);
+                  }}
+                  style={{ flex: 1, padding: "12px", borderRadius: 12, border: "none", background: Colors.light.danger, color: Colors.light.card, fontSize: 15, fontWeight: 600, fontFamily: "'Noto Sans KR', sans-serif", cursor: "pointer" }}
+                >
+                  삭제
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
